@@ -1,0 +1,43 @@
+# Cassetto Roadmap
+
+## MVP (`v0.1.0`)
+
+### Phase 0 — Foundation (Current)
+- [x] SwiftPM package structure (`CassettoCore`, `CassettoMCP`, `CassettoCLI`, `CassettoApp`)
+- [x] `CassettoTool` contract, `ToolSchema` JSON Schema generator, `ToolRegistry`, `ToolContext`
+- [x] Transport-agnostic `MCPServer` + `StdioTransport`
+- [x] `cassetto` CLI (`list`, `run`, `mcp`, `mcp config`)
+- [x] SwiftUI app shell (`NavigationSplitView`, search, `GenericToolView`, MCP config sheet)
+- [x] MIT license, `AGENTS.md`, `CONTRIBUTING.md`, `scripts/build-app.sh`, GitHub Actions CI
+
+### Phase 1 — Developer Tools (In-Memory Vertical Slice)
+- [ ] `dev.json` — format, minify, validate with error location
+- [ ] `dev.base64` — standard and URL-safe encode/decode
+- [ ] `dev.hash` — SHA-256, SHA-512, MD5 (text or file path)
+- [ ] `dev.uuid` — v4 / v7 generator (single or batch)
+- [ ] `dev.jwt` — decode header/payload and expiration check
+- [ ] `dev.timestamp` — Unix ↔ ISO-8601 ↔ local/UTC conversion
+- [ ] Dedicated SwiftUI views for `dev.json` and `dev.jwt`
+
+### Phase 2 — Documents & PDF (`PDFKit` + `Vision`)
+- [ ] `pdf.info` — page count, dimensions, metadata, encryption status
+- [ ] `pdf.merge` — merge multiple PDFs in custom order
+- [ ] `pdf.split` — extract page ranges or split per page
+- [ ] `pdf.ocr` — local text extraction / searchable PDF with `Vision`
+- [ ] `pdf.export_images` — export pages to PNG/JPEG with configurable DPI
+- [ ] SwiftUI drag & drop, reorderable file list, and cancellable progress UI
+
+### Release `v0.1.0`
+- [ ] Release workflow on `v*` tags (`Cassetto.app` + `cassetto` binary + SHA-256 checksums)
+- [ ] CLI symlink install helper in `CassettoApp`
+- [ ] Initial Homebrew Cask / Formula
+
+---
+
+## Post-MVP Phases
+
+- **Phase 3 — Images (`Vision` + `CoreImage` + `ImageIO`):** background removal, EXIF stripping, face blur, batch rotate/convert (PNG/JPEG/WebP/TIFF/HEIC), watermark.
+- **Phase 4 — Files:** duplicate finder by hash, Zip/Unzip, QR generator, batch rename with preview.
+- **Phase 5 — Text & Local Voice:** word/char counter, case converter, local TTS, offline translation, local transcription.
+- **Phase 6 — Video & Audio (`AVFoundation` + optional `ffmpeg`/`yt-dlp`):** trim, merge, extract audio/frames, speed, convert, subtitles, media download.
+- **Phase 7 — Advanced PDF/Dev & Streamable HTTP MCP:** sign, redact, compress, password protect, Markdown/Web to PDF; Diff, Regex, CSV↔JSON, Unicode, password generator; optional local HTTP MCP transport.
