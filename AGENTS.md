@@ -17,6 +17,7 @@ This document defines the architecture boundaries, workflow, and verification ru
    - Tool modules MUST NOT import `SwiftUI`, `AppKit` UI views, or `CassettoMCP`.
 3. **Transport-agnostic MCP:** `MCPServer` handles JSON-RPC 2.0 independently of `MCPTransport`. Keep `stdio` (`StdioTransport`) clean (never write logs to `stdout`; use `stderr`).
 4. **No hidden cloud calls or telemetry:** All tools must run locally. Optional external binaries (`ffmpeg`, `yt-dlp`) must be resolved via `ExternalToolLocator` and fail with `ToolError.missingExternalDependency` when absent.
+5. **Accessible, consistent Spanish UI:** All user-facing copy in `CassettoApp` MUST be in clear, natural Spanish accessible to non-technical users. Never mix English and Spanish in the UI, avoid exposing raw technical tool IDs or raw JSON output in end-user screens, and map technical parameter/choice values via `AppCopy.swift`. Never use native `Picker`, `Toggle`, `Menu`, or `.popover` where custom Officina v4 controls exist.
 
 ## Git Workflow
 

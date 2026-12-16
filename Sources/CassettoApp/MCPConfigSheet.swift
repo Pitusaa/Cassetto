@@ -8,9 +8,11 @@ struct MCPConfigSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("MCP · stdio", systemImage: "terminal").font(.title3.weight(.semibold))
-            Text("Añade este bloque a la configuración de tu cliente MCP para iniciar el servidor local.")
-                .foregroundStyle(theme.muted)
+            Label("Conectar con asistentes de IA", systemImage: "sparkles").font(.title3.weight(.semibold))
+            Text(
+                "Copia esta configuración en Claude, Cursor, Codex o VS Code para que puedan usar las herramientas de Cassetto directamente en tu Mac (sin subir archivos a internet)."
+            )
+            .foregroundStyle(theme.muted)
             switch snippet {
             case .success(let json):
                 ScrollView {

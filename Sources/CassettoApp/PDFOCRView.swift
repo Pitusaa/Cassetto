@@ -16,7 +16,7 @@ struct PDFOCRView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("OCR PDF").font(.title2.weight(.semibold))
+                Text("Extraer texto (OCR)").font(.title2.weight(.semibold))
                 Group {
                     PDFSourcePicker(loading: $loading, error: $job.error, source: source) {
                         source = $0.first
@@ -54,13 +54,18 @@ struct PDFOCRView: View {
                     $0 == "accurate" ? "Preciso" : "Rápido"
                 }
                 Spacer()
-                OfficinaSelect(label: "Resolución", options: [150, 200, 300, 400], selection: $dpi) {
-                    "\($0) DPI"
+                OfficinaSelect(label: "Calidad", options: [150, 200, 300, 400], selection: $dpi) {
+                    switch $0 {
+                    case 150: "Normal (150 DPI)"
+                    case 200: "Alta (200 DPI)"
+                    case 300: "Muy alta (300 DPI)"
+                    default: "Máxima (\($0) DPI)"
+                    }
                 }
             }.zIndex(1)
             HStack(spacing: 16) {
-                field("Páginas · vacío para todas", hint: "1-3,5", text: $pages)
-                field("Idiomas por prioridad", hint: "es-ES, en-US", text: $languages)
+                field("Páginas (vacío para todas)", hint: "Ej. 1-3, 5", text: $pages)
+                field("Idiomas del documento", hint: "es-ES, en-US", text: $languages)
             }
         }.zIndex(1)
     }

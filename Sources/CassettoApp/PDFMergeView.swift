@@ -46,8 +46,10 @@ struct PDFMergeView: View {
                             PDFRevealButton(path: result.outputPath)
                         }
                         Text(result.outputPath).textSelection(.enabled)
-                        Text("\(result.totalPageCount) pág. · \(result.byteCount) bytes")
-                            .foregroundStyle(theme.muted).monospacedDigit()
+                        Text(
+                            "\(result.totalPageCount) pág. · \(ByteCountFormatter.string(fromByteCount: Int64(result.byteCount), countStyle: .file))"
+                        )
+                        .foregroundStyle(theme.muted).monospacedDigit()
                     }.padding(16).recessed(theme)
                 }
             }.padding(OfficinaTheme.inset)

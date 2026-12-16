@@ -10,9 +10,9 @@ struct JWTInspectorView: View {
     @State private var hovered: Part?
 
     private enum Part: String, CaseIterable {
-        case header = "Header"
-        case payload = "Payload"
-        case signature = "Signature"
+        case header = "Cabecera"
+        case payload = "Datos"
+        case signature = "Firma"
     }
 
     private static func sample() -> String {
@@ -154,29 +154,38 @@ struct JWTInspectorView: View {
     }
 
     private func claims(_ output: JWTToolOutput) -> some View {
+        let parsedStatus = JWTTool.Status(rawValue: output.status)
         let color: Color =
-            switch JWTTool.Status(rawValue: output.status) {
+            switch parsedStatus {
             case .valid: theme.success
             case .expired: theme.error
             default: theme.accent
             }
+        let statusLabel: String =
+            switch parsedStatus {
+            case .valid: "Vigente"
+            case .expired: "Caducado"
+            case .notYetValid: "Aún no vigente"
+            case .noExpiration: "Sin caducidad"
+            case nil: output.status
+            }
         return HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 8) {
-                claim("alg", output.algorithm)
-                claim("iss", output.issuer)
-                claim("sub", output.subject)
-                claim("aud", output.audience?.joined(separator: ", "))
+                claim("Algoritmo", output.algorithm)
+                claim("Emisor", output.issuer)
+                claim("Asunto", output.subject)
+                claim("Destinatario", output.audience?.joined(separator: ", "))
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Vigencia temporal").foregroundStyle(theme.muted)
-                    Text(output.status).fontWeight(.medium).foregroundStyle(color)
+                    Text("Estado").foregroundStyle(theme.muted)
+                    Text(statusLabel).fontWeight(.medium).foregroundStyle(color)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(
                             color.opacity(0.1), in: Capsule())
                 }
-                claim("iat", output.issuedAt)
-                claim("nbf", output.notBefore)
-                claim("exp", output.expiresAt)
+                claim("Emitido", output.issuedAt)
+                claim("Válido desde", output.notBefore)
+                claim("Caduca", output.expiresAt)
             }
         }.font(OfficinaTheme.caption).padding(.horizontal, 6).padding(.vertical, 4)
     }

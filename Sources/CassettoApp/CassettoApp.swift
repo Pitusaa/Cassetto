@@ -19,38 +19,6 @@ struct CassettoApp: App {
     }
 }
 
-extension AnyCassettoTool {
-    var displayTitle: String {
-        switch id {
-        case "dev.json": "JSON Workbench"
-        case "dev.jwt": "JWT Inspector"
-        case "pdf.info": "PDF Info"
-        case "pdf.merge": "Unir PDFs"
-        case "pdf.split": "Dividir PDF"
-        case "pdf.ocr": "OCR PDF"
-        case "pdf.export_images": "Exportar páginas"
-        default: descriptor.name
-        }
-    }
-
-    var symbol: String {
-        switch id {
-        case "dev.json": "curlybraces"
-        case "dev.jwt": "lock.shield"
-        case "dev.hash": "number"
-        case "dev.timestamp": "clock"
-        case "dev.uuid": "touchid"
-        case "dev.base64": "chevron.left.forwardslash.chevron.right"
-        case "pdf.info": "doc.text.magnifyingglass"
-        case "pdf.merge": "doc.on.doc"
-        case "pdf.split": "scissors"
-        case "pdf.ocr": "text.viewfinder"
-        case "pdf.export_images": "photo.stack"
-        default: descriptor.category.symbolName
-        }
-    }
-}
-
 private struct RootView: View {
     let registry: ToolRegistry
     @Binding var finish: Finish
@@ -134,9 +102,9 @@ private struct RootView: View {
             Spacer()
             Segments(options: Finish.allCases, selection: $finish) { $0.title }
                 .font(OfficinaTheme.caption).accessibilityLabel("Apariencia")
-            Button("MCP · stdio") { configuration = true }
+            Button("Conectar IA") { configuration = true }
                 .background(theme.surface, in: Capsule())
-                .help("Configuración local de MCP. No se comprueba la conexión.")
+                .help("Configuración local para conectar Cassetto con asistentes de IA (MCP).")
         }
         .buttonStyle(OfficinaButton())
         .padding(.horizontal, 20).frame(height: 64)
@@ -154,7 +122,7 @@ private struct RootView: View {
     private func railButton(_ item: ToolCategory?) -> some View {
         let active = category == item
         let empty = item.map { registry.tools(in: $0).isEmpty } ?? false
-        let name = item?.displayName ?? "Favoritos"
+        let name = item?.localizedTitle ?? "Favoritos"
         return Button {
             category = item
             withAnimation(reduced ? nil : .spring(duration: 0.24, bounce: 0)) { expanded = true }
@@ -179,7 +147,7 @@ private struct RootView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(category?.displayName ?? "Favoritos")
+                    Text(category?.localizedTitle ?? "Favoritos")
                         .font(OfficinaTheme.caption.weight(.semibold)).foregroundStyle(theme.muted)
                         .padding(.horizontal, 10).frame(height: 38)
                     if tools.isEmpty {
@@ -211,7 +179,7 @@ private struct RootView: View {
                 .frame(height: 36).contentShape(Rectangle())
             }
             .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1)))) : nil)
-            .help(index < 9 ? "\(tool.descriptor.summary)  ⌘\(index+1)" : tool.descriptor.summary)
+            .help(index < 9 ? "\(tool.friendlySummary)  ⌘\(index+1)" : tool.friendlySummary)
             .accessibilityAddTraits(active ? .isSelected : [])
             Button {
                 var ids = pins

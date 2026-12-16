@@ -9,7 +9,9 @@ struct CommandDrawerView: View {
     @Environment(\.officina) private var theme
     @State private var query = ""
     @State private var index = 0
-    private var results: [AnyCassettoTool] { registry.search(query) }
+    private var results: [AnyCassettoTool] {
+        registry.allTools().filter { $0.matches(query: query) }
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -41,7 +43,8 @@ struct CommandDrawerView: View {
                                             theme.key)
                                         Text(tool.displayTitle)
                                         Spacer()
-                                        Text(tool.id).font(OfficinaTheme.caption.monospaced())
+                                        Text(tool.descriptor.category.localizedTitle)
+                                            .font(OfficinaTheme.caption)
                                             .foregroundStyle(theme.muted)
                                     }.padding(.horizontal, 12).frame(height: 43).contentShape(Rectangle())
                                 }
@@ -90,7 +93,7 @@ private struct SearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Buscar por nombre o identificador…"
+        field.placeholderString = "Buscar una herramienta…"
         field.setAccessibilityLabel("Buscar herramientas")
         field.isBordered = false
         field.drawsBackground = false

@@ -112,7 +112,7 @@ struct JSONWorkbenchView: View {
                 Text("\(request.source.utf8.count) bytes")
                 Text("\(request.source.count(where: \.isNewline) + 1) líneas")
                 Spacer()
-                Text("MCP · stdio").help("Transporte local, sin comprobación de conexión")
+                Text("Procesado en este Mac")
             }.font(OfficinaTheme.caption).monospacedDigit().foregroundStyle(theme.muted).frame(height: 42)
         }
         .padding(.horizontal, OfficinaTheme.inset)

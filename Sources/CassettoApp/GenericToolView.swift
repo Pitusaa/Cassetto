@@ -10,7 +10,7 @@ struct GenericToolView: View {
     @State private var stringValues: [String: String] = [:]
     @State private var boolValues: [String: Bool] = [:]
     @State private var isRunning = false
-    @State private var outputText = ""
+    @State private var executionResult: ToolExecutionResult?
     @State private var errorMessage: String?
     @State private var currentTask: Task<Void, Never>?
 
@@ -31,17 +31,9 @@ struct GenericToolView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(tool.displayTitle)
-                    .font(.title2.weight(.semibold))
-                Spacer()
-                Text(tool.descriptor.id)
-                    .font(.caption.monospaced())
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(theme.surface, in: Capsule())
-            }
-            Text(tool.descriptor.summary)
+            Text(tool.displayTitle)
+                .font(.title2.weight(.semibold))
+            Text(tool.friendlySummary)
                 .foregroundStyle(theme.muted)
         }
     }
@@ -66,11 +58,13 @@ struct GenericToolView: View {
             get: { stringValues[parameter.name] ?? "" },
             set: { stringValues[parameter.name] = $0 }
         )
-        VStack(alignment: .leading, spacing: 4) {
+        let title = AppCopy.parameterTitle(toolID: tool.id, parameter: parameter)
+        let description = AppCopy.parameterDescription(toolID: tool.id, parameter: parameter)
+        VStack(alignment: .leading, spacing: 6) {
             switch parameter.kind {
             case .boolean:
                 OfficinaToggle(
-                    parameter.title,
+                    title,
                     isOn: Binding(
                         get: { boolValues[parameter.name] ?? false },
                         set: { boolValues[parameter.name] = $0 }
@@ -81,22 +75,26 @@ struct GenericToolView: View {
                     get: { stringValues[parameter.name] ?? options.first ?? "" },
                     set: { stringValues[parameter.name] = $0 }
                 )
-                Text(parameter.title).font(.headline)
+                Text(title).font(.headline)
                 if options.count <= 4 {
-                    Segments(options: options, selection: selection) { $0 }
+                    Segments(options: options, selection: selection) {
+                        AppCopy.choiceLabel(toolID: tool.id, parameterName: parameter.name, value: $0)
+                    }
                 } else {
-                    OfficinaSelect(options: options, selection: selection) { $0 }
+                    OfficinaSelect(options: options, selection: selection) {
+                        AppCopy.choiceLabel(toolID: tool.id, parameterName: parameter.name, value: $0)
+                    }
                 }
             case .multilineString:
-                Text(parameter.title).font(.headline)
+                Text(title).font(.headline)
                 TextEditor(text: value)
                     .font(OfficinaTheme.code)
                     .scrollContentBackground(.hidden)
                     .padding(10).frame(minHeight: 100).recessed(theme)
             default:
-                Text(parameter.title).font(.headline)
+                Text(title).font(.headline)
                 HStack {
-                    let field = TextField(parameter.description, text: value)
+                    let field = TextField(description, text: value)
                         .textFieldStyle(.plain).padding(10).recessed(theme)
                     if parameter.kind == .filePath || parameter.kind == .directoryPath {
                         field.onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -131,7 +129,7 @@ struct GenericToolView: View {
                 }
             }
 
-            Text(parameter.description)
+            Text(description)
                 .font(.caption)
                 .foregroundStyle(theme.muted)
         }
@@ -172,16 +170,82 @@ struct GenericToolView: View {
             Label(errorMessage, systemImage: "exclamationmark.circle")
                 .foregroundStyle(theme.error).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(16).recessed(theme)
-        } else if !outputText.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
+        } else if let executionResult {
+            let fields = executionResult.payload.objectValue ?? [:]
+            let outputPaths = fields["outputPaths"]?.arrayValue?.compactMap(\.stringValue) ?? []
+            let copyable = primaryCopyText(from: executionResult)
+
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Salida").font(.headline)
+                    Label("Resultado", systemImage: "checkmark.circle")
+                        .font(.headline)
+                        .foregroundStyle(theme.success)
                     Spacer()
-                    CopyButton(text: outputText)
+                    if let firstPath = outputPaths.first {
+                        PDFRevealButton(path: firstPath)
+                    }
+                    if !copyable.isEmpty {
+                        CopyButton(text: copyable)
+                    }
                 }
-                Text(outputText).font(OfficinaTheme.code).textSelection(.enabled)
-            }.padding(16).recessed(theme)
+
+                if !outputPaths.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(outputPaths.count) archivo(s) guardados")
+                            .foregroundStyle(theme.muted)
+                        ForEach(outputPaths, id: \.self) { path in
+                            HStack(spacing: 10) {
+                                Image(systemName: "doc")
+                                    .foregroundStyle(theme.accent)
+                                Text(URL(fileURLWithPath: path).lastPathComponent)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .help(path)
+                                Spacer()
+                                PDFRevealButton(path: path)
+                            }
+                        }
+                    }
+                } else if !fields.isEmpty {
+                    let orderedKeys = fields.keys.sorted()
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(orderedKeys, id: \.self) { key in
+                            if let value = fields[key], value != .null {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(AppCopy.fieldLabel(key))
+                                        .font(OfficinaTheme.caption)
+                                        .foregroundStyle(theme.muted)
+                                    Text(AppCopy.formattedValue(key: key, value: value))
+                                        .font(OfficinaTheme.code)
+                                        .textSelection(.enabled)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(executionResult.summary).textSelection(.enabled)
+                }
+            }
+            .padding(16)
+            .recessed(theme)
         }
+    }
+
+    private func primaryCopyText(from result: ToolExecutionResult) -> String {
+        guard let object = result.payload.objectValue else { return result.summary }
+        if let direct = object["result"]?.stringValue ?? object["digest"]?.stringValue {
+            return direct
+        }
+        if let uuids = object["uuids"]?.arrayValue?.compactMap(\.stringValue), !uuids.isEmpty {
+            return uuids.joined(separator: "\n")
+        }
+        if let formatted = object["formattedInTimezone"]?.stringValue {
+            return formatted
+        }
+        if let paths = object["outputPaths"]?.arrayValue?.compactMap(\.stringValue), !paths.isEmpty {
+            return paths.joined(separator: "\n")
+        }
+        return (try? result.payload.toJSONString(prettyPrinted: true)) ?? result.summary
     }
 
     private func initializeDefaults() {
@@ -259,15 +323,14 @@ struct GenericToolView: View {
 
     private func execute() {
         errorMessage = nil
-        outputText = ""
+        executionResult = nil
         isRunning = true
 
         currentTask = Task {
             defer { isRunning = false }
             do {
                 let arguments = try buildArguments()
-                let result = try await tool.execute(arguments: arguments)
-                outputText = try result.payload.toJSONString(prettyPrinted: true)
+                executionResult = try await tool.execute(arguments: arguments)
             } catch {
                 errorMessage = error.localizedDescription
             }
