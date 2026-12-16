@@ -73,7 +73,11 @@ private struct RootView: View {
             }
         }
         .background(theme.canvas.ignoresSafeArea())
-        .sheet(isPresented: $configuration) { MCPConfigSheet() }
+        .sheet(isPresented: $configuration) {
+            SettingsView(finish: $finish, language: $language)
+                .preferredColorScheme(finish.scheme)
+                .environment(\.officina, theme)
+        }
         .foregroundStyle(theme.ink)
         .tint(theme.key)
         .environment(\.officina, theme)
@@ -104,20 +108,15 @@ private struct RootView: View {
             .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
             .keyboardShortcut("k")
             Spacer()
-            Segments(options: Finish.allCases, selection: $finish) { $0.title(in: language) }
-                .font(OfficinaTheme.caption)
-                .accessibilityLabel(language.pick("Appearance", "Apariencia"))
-            OfficinaSelect(options: AppLanguage.allCases, selection: $language) { $0.shortLabel }
-                .font(OfficinaTheme.caption)
-                .help(language.pick("Language", "Idioma"))
-            Button(language.pick("Connect AI", "Conectar IA")) { configuration = true }
-                .background(theme.surface, in: Capsule())
-                .help(
-                    language.pick(
-                        "Local setup to connect Cassetto with AI assistants (MCP).",
-                        "Configuración local para conectar Cassetto con asistentes de IA (MCP)."
-                    )
-                )
+            Button {
+                configuration = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 14, weight: .medium))
+            }
+            .keyboardShortcut(",")
+            .accessibilityLabel(language.pick("Settings", "Configuración"))
+            .help(language.pick("Settings (⌘,)", "Configuración (⌘,)"))
         }
         .buttonStyle(OfficinaButton())
         .padding(.horizontal, 20).frame(height: 64)
