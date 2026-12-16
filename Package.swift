@@ -17,6 +17,10 @@ let package = Package(
             targets: ["CassettoDevTools"]
         ),
         .library(
+            name: "CassettoPDFTools",
+            targets: ["CassettoPDFTools"]
+        ),
+        .library(
             name: "CassettoMCP",
             targets: ["CassettoMCP"]
         ),
@@ -38,16 +42,20 @@ let package = Package(
             dependencies: ["CassettoCore"]
         ),
         .target(
+            name: "CassettoPDFTools",
+            dependencies: ["CassettoCore"]
+        ),
+        .target(
             name: "CassettoMCP",
             dependencies: ["CassettoCore"]
         ),
         .executableTarget(
             name: "CassettoCLI",
-            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoMCP"]
+            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoPDFTools", "CassettoMCP"]
         ),
         .executableTarget(
             name: "CassettoApp",
-            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoMCP"]
+            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoPDFTools", "CassettoMCP"]
         ),
         .testTarget(
             name: "CassettoCoreTests",
@@ -56,6 +64,10 @@ let package = Package(
         .testTarget(
             name: "CassettoDevToolsTests",
             dependencies: ["CassettoCore", "CassettoDevTools"]
+        ),
+        .testTarget(
+            name: "CassettoPDFToolsTests",
+            dependencies: ["CassettoCore", "CassettoPDFTools"]
         ),
         .testTarget(
             name: "CassettoMCPTests",
