@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PDFOCRView: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @State private var source: PDFSource?
     @State private var loading = false
     @State private var level = "accurate"
@@ -16,7 +17,8 @@ struct PDFOCRView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Extraer texto (OCR)").font(.title2.weight(.semibold))
+                Text(language.pick("Extract Text (OCR)", "Extraer texto (OCR)")).font(
+                    .title2.weight(.semibold))
                 Group {
                     PDFSourcePicker(loading: $loading, error: $job.error, source: source) {
                         source = $0.first
@@ -27,11 +29,18 @@ struct PDFOCRView: View {
                     options
                     PDFDestination(
                         type: .plainText,
-                        suggestion: (source?.url.deletingPathExtension().lastPathComponent ?? "Texto")
-                            + ".txt", url: $destination, overwrite: $overwrite)
+                        suggestion: (source?.url.deletingPathExtension().lastPathComponent
+                            ?? language.pick("Text", "Texto")) + ".txt",
+                        url: $destination,
+                        overwrite: $overwrite
+                    )
                 }.disabled(job.running || loading)
                 PDFRunBar(
-                    job: job, title: "Reconocer texto", ready: !loading && source != nil, execute: execute)
+                    job: job,
+                    title: language.pick("Extract text", "Reconocer texto"),
+                    ready: !loading && source != nil,
+                    execute: execute
+                )
                 if let result = job.output {
                     output(result)
                 }
@@ -49,23 +58,37 @@ struct PDFOCRView: View {
     private var options: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Reconocimiento").foregroundStyle(theme.muted)
+                Text(language.pick("Recognition", "Reconocimiento")).foregroundStyle(theme.muted)
                 Segments(options: ["accurate", "fast"], selection: $level) {
-                    $0 == "accurate" ? "Preciso" : "Rápido"
+                    $0 == "accurate"
+                        ? language.pick("Accurate", "Preciso")
+                        : language.pick("Fast", "Rápido")
                 }
                 Spacer()
-                OfficinaSelect(label: "Calidad", options: [150, 200, 300, 400], selection: $dpi) {
+                OfficinaSelect(
+                    label: language.pick("Quality", "Calidad"),
+                    options: [150, 200, 300, 400],
+                    selection: $dpi
+                ) {
                     switch $0 {
-                    case 150: "Normal (150 DPI)"
-                    case 200: "Alta (200 DPI)"
-                    case 300: "Muy alta (300 DPI)"
-                    default: "Máxima (\($0) DPI)"
+                    case 150: language.pick("Normal (150 DPI)", "Normal (150 DPI)")
+                    case 200: language.pick("High (200 DPI)", "Alta (200 DPI)")
+                    case 300: language.pick("Very high (300 DPI)", "Muy alta (300 DPI)")
+                    default: language.pick("Maximum (\($0) DPI)", "Máxima (\($0) DPI)")
                     }
                 }
             }.zIndex(1)
             HStack(spacing: 16) {
-                field("Páginas (vacío para todas)", hint: "Ej. 1-3, 5", text: $pages)
-                field("Idiomas del documento", hint: "es-ES, en-US", text: $languages)
+                field(
+                    language.pick("Pages (empty for all)", "Páginas (vacío para todas)"),
+                    hint: language.pick("e.g. 1-3, 5", "Ej. 1-3, 5"),
+                    text: $pages
+                )
+                field(
+                    language.pick("Document languages", "Idiomas del documento"),
+                    hint: "en-US, es-ES",
+                    text: $languages
+                )
             }
         }.zIndex(1)
     }
@@ -91,15 +114,18 @@ struct PDFOCRView: View {
     private func output(_ result: PDFOCRTool.Output) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("\(result.pageCount) pág. · \(result.characterCount) caracteres")
-                    .foregroundStyle(theme.muted).monospacedDigit()
+                Text(
+                    "\(result.pageCount) \(language.pick("pages", "pág.")) · \(result.characterCount) \(language.pick("characters", "caracteres"))"
+                )
+                .foregroundStyle(theme.muted).monospacedDigit()
                 Spacer()
                 if let path = result.outputTextPath { PDFRevealButton(path: path) }
                 CopyButton(text: result.fullText)
             }
             theme.line.frame(height: 1)
             if result.fullText.isEmpty {
-                Text("No se ha detectado texto.").foregroundStyle(theme.muted)
+                Text(language.pick("No text detected.", "No se ha detectado texto.")).foregroundStyle(
+                    theme.muted)
             } else {
                 Text(result.fullText).textSelection(.enabled)
             }

@@ -4,15 +4,24 @@ import SwiftUI
 
 struct JWTInspectorView: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @State private var token = sample()
     @State private var result: JWTToolOutput?
     @State private var failure: String?
     @State private var hovered: Part?
 
-    private enum Part: String, CaseIterable {
-        case header = "Cabecera"
-        case payload = "Datos"
-        case signature = "Firma"
+    private enum Part: CaseIterable {
+        case header
+        case payload
+        case signature
+
+        func title(in language: AppLanguage) -> String {
+            switch self {
+            case .header: language.pick("Header", "Cabecera")
+            case .payload: language.pick("Payload", "Datos")
+            case .signature: language.pick("Signature", "Firma")
+            }
+        }
     }
 
     private static func sample() -> String {
@@ -35,11 +44,14 @@ struct JWTInspectorView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Text("Token").foregroundStyle(theme.muted)
-                TextField("Pega un JWT o Bearer…", text: $token)
-                    .textFieldStyle(.plain).font(OfficinaTheme.code)
-                    .autocorrectionDisabled().padding(9)
-                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
-                Button("Ejemplo") { token = Self.sample() }.buttonStyle(OfficinaButton())
+                TextField(
+                    language.pick("Paste a JWT or Bearer token…", "Pega un JWT o Bearer…"), text: $token
+                )
+                .textFieldStyle(.plain).font(OfficinaTheme.code)
+                .autocorrectionDisabled().padding(9)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
+                Button(language.pick("Sample", "Ejemplo")) { token = Self.sample() }.buttonStyle(
+                    OfficinaButton())
             }.frame(height: 66)
 
             ScrollView {
@@ -55,7 +67,10 @@ struct JWTInspectorView: View {
                 }
             }
             Label(
-                "Firma sin verificar. Comprueba la firma antes de confiar en los datos.",
+                language.pick(
+                    "Signature not verified. Verify it before trusting these claims.",
+                    "Firma sin verificar. Comprueba la firma antes de confiar en los datos."
+                ),
                 systemImage: "exclamationmark.shield"
             )
             .foregroundStyle(theme.muted).font(OfficinaTheme.caption).padding(.vertical, 14)
@@ -110,7 +125,7 @@ struct JWTInspectorView: View {
                         .foregroundStyle(tone(part))
                         .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }
-                .accessibilityLabel(part.rawValue)
+                .accessibilityLabel(part.title(in: language))
                 .background(highlighted(part))
                 .onHover { hover(part, $0) }
                 if part != .signature { Text(".").font(OfficinaTheme.code) }
@@ -125,7 +140,7 @@ struct JWTInspectorView: View {
                 let content = decoded(part, output)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text(part.rawValue).fontWeight(.semibold).foregroundStyle(tone(part))
+                        Text(part.title(in: language)).fontWeight(.semibold).foregroundStyle(tone(part))
                         Spacer(minLength: 2)
                         if part == .payload { CopyButton(text: content) }
                     }.frame(height: 52)
@@ -149,7 +164,8 @@ struct JWTInspectorView: View {
         switch part {
         case .header: (try? output.header.toJSONString(prettyPrinted: true)) ?? "—"
         case .payload: (try? output.payload.toJSONString(prettyPrinted: true)) ?? "—"
-        case .signature: output.signature.isEmpty ? "Sin firma" : output.signature
+        case .signature:
+            output.signature.isEmpty ? language.pick("Unsigned", "Sin firma") : output.signature
         }
     }
 
@@ -163,29 +179,29 @@ struct JWTInspectorView: View {
             }
         let statusLabel: String =
             switch parsedStatus {
-            case .valid: "Vigente"
-            case .expired: "Caducado"
-            case .notYetValid: "Aún no vigente"
-            case .noExpiration: "Sin caducidad"
+            case .valid: language.pick("Valid", "Vigente")
+            case .expired: language.pick("Expired", "Caducado")
+            case .notYetValid: language.pick("Not yet valid", "Aún no vigente")
+            case .noExpiration: language.pick("No expiration", "Sin caducidad")
             case nil: output.status
             }
         return HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 8) {
-                claim("Algoritmo", output.algorithm)
-                claim("Emisor", output.issuer)
-                claim("Asunto", output.subject)
-                claim("Destinatario", output.audience?.joined(separator: ", "))
+                claim(language.pick("Algorithm", "Algoritmo"), output.algorithm)
+                claim(language.pick("Issuer", "Emisor"), output.issuer)
+                claim(language.pick("Subject", "Asunto"), output.subject)
+                claim(language.pick("Audience", "Destinatario"), output.audience?.joined(separator: ", "))
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Estado").foregroundStyle(theme.muted)
+                    Text(language.pick("Status", "Estado")).foregroundStyle(theme.muted)
                     Text(statusLabel).fontWeight(.medium).foregroundStyle(color)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(
                             color.opacity(0.1), in: Capsule())
                 }
-                claim("Emitido", output.issuedAt)
-                claim("Válido desde", output.notBefore)
-                claim("Caduca", output.expiresAt)
+                claim(language.pick("Issued", "Emitido"), output.issuedAt)
+                claim(language.pick("Valid from", "Válido desde"), output.notBefore)
+                claim(language.pick("Expires", "Caduca"), output.expiresAt)
             }
         }.font(OfficinaTheme.caption).padding(.horizontal, 6).padding(.vertical, 4)
     }

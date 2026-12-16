@@ -7,11 +7,13 @@ import SwiftUI
 struct CassettoApp: App {
     private let registry = ToolRegistry(tools: DevToolsModule.allTools() + PDFToolsModule.allTools())
     @AppStorage("appearance") private var finish = Finish.system
+    @AppStorage("appLanguage") private var language = AppLanguage.english
 
     var body: some Scene {
         WindowGroup(CassettoInfo.name) {
-            RootView(registry: registry, finish: $finish)
+            RootView(registry: registry, finish: $finish, language: $language)
                 .preferredColorScheme(finish.scheme)
+                .environment(\.appLanguage, language)
                 .frame(minWidth: 920, minHeight: 600)
         }
         .defaultSize(width: 1080, height: 700)
@@ -22,6 +24,7 @@ struct CassettoApp: App {
 private struct RootView: View {
     let registry: ToolRegistry
     @Binding var finish: Finish
+    @Binding var language: AppLanguage
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage("pinnedTools") private var favorites = ""
@@ -41,7 +44,7 @@ private struct RootView: View {
     var body: some View {
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
-                topBar
+                topBar.zIndex(20)
                 theme.line.frame(height: 1)
                 HStack(spacing: 0) {
                     rail
@@ -86,13 +89,14 @@ private struct RootView: View {
             } label: {
                 Image(systemName: "sidebar.left")
             }
-            .keyboardShortcut("b").help("Mostrar u ocultar herramientas (⌘B)")
+            .keyboardShortcut("b")
+            .help(language.pick("Show or hide tools list (⌘B)", "Mostrar u ocultar herramientas (⌘B)"))
             Spacer()
             Button {
                 searching = true
             } label: {
                 HStack {
-                    Label("Herramientas", systemImage: "magnifyingglass")
+                    Label(language.pick("Tools", "Herramientas"), systemImage: "magnifyingglass")
                     Spacer()
                     Text("⌘K").font(OfficinaTheme.caption)
                 }.frame(width: 165, height: 32)
@@ -100,11 +104,20 @@ private struct RootView: View {
             .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
             .keyboardShortcut("k")
             Spacer()
-            Segments(options: Finish.allCases, selection: $finish) { $0.title }
-                .font(OfficinaTheme.caption).accessibilityLabel("Apariencia")
-            Button("Conectar IA") { configuration = true }
+            Segments(options: Finish.allCases, selection: $finish) { $0.title(in: language) }
+                .font(OfficinaTheme.caption)
+                .accessibilityLabel(language.pick("Appearance", "Apariencia"))
+            OfficinaSelect(options: AppLanguage.allCases, selection: $language) { $0.shortLabel }
+                .font(OfficinaTheme.caption)
+                .help(language.pick("Language", "Idioma"))
+            Button(language.pick("Connect AI", "Conectar IA")) { configuration = true }
                 .background(theme.surface, in: Capsule())
-                .help("Configuración local para conectar Cassetto con asistentes de IA (MCP).")
+                .help(
+                    language.pick(
+                        "Local setup to connect Cassetto with AI assistants (MCP).",
+                        "Configuración local para conectar Cassetto con asistentes de IA (MCP)."
+                    )
+                )
         }
         .buttonStyle(OfficinaButton())
         .padding(.horizontal, 20).frame(height: 64)
@@ -122,7 +135,7 @@ private struct RootView: View {
     private func railButton(_ item: ToolCategory?) -> some View {
         let active = category == item
         let empty = item.map { registry.tools(in: $0).isEmpty } ?? false
-        let name = item?.localizedTitle ?? "Favoritos"
+        let name = item?.localizedTitle(in: language) ?? language.pick("Favorites", "Favoritos")
         return Button {
             category = item
             withAnimation(reduced ? nil : .spring(duration: 0.24, bounce: 0)) { expanded = true }
@@ -140,19 +153,24 @@ private struct RootView: View {
             if active { Capsule().fill(theme.accent).frame(width: 3, height: 20) }
         }
         .accessibilityLabel(name).accessibilityAddTraits(active ? .isSelected : [])
-        .help(empty ? "\(name) · Sin herramientas" : name)
+        .help(empty ? "\(name) · \(language.pick("Coming soon", "Próximamente"))" : name)
     }
 
     private var toolList: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(category?.localizedTitle ?? "Favoritos")
+                    Text(category?.localizedTitle(in: language) ?? language.pick("Favorites", "Favoritos"))
                         .font(OfficinaTheme.caption.weight(.semibold)).foregroundStyle(theme.muted)
                         .padding(.horizontal, 10).frame(height: 38)
                     if tools.isEmpty {
-                        Text("Marca una herramienta con ★ para verla aquí.")
-                            .foregroundStyle(theme.muted).padding(10)
+                        Text(
+                            language.pick(
+                                "Star a tool to pin it here.",
+                                "Marca una herramienta con ★ para verla aquí."
+                            )
+                        )
+                        .foregroundStyle(theme.muted).padding(10)
                     }
                     ForEach(Array(tools.enumerated()), id: \.element.id) { index, tool in
                         row(tool, index: index).id(tool.id)
@@ -172,14 +190,18 @@ private struct RootView: View {
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: tool.symbol).frame(width: 17)
-                    Text(tool.displayTitle).lineLimit(1).fontWeight(.medium)
+                    Text(tool.displayTitle(in: language)).lineLimit(1).fontWeight(.medium)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(active ? theme.accent : theme.ink)
                 .frame(height: 36).contentShape(Rectangle())
             }
             .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1)))) : nil)
-            .help(index < 9 ? "\(tool.friendlySummary)  ⌘\(index+1)" : tool.friendlySummary)
+            .help(
+                index < 9
+                    ? "\(tool.friendlySummary(in: language))  ⌘\(index+1)"
+                    : tool.friendlySummary(in: language)
+            )
             .accessibilityAddTraits(active ? .isSelected : [])
             Button {
                 var ids = pins
@@ -188,7 +210,11 @@ private struct RootView: View {
             } label: {
                 Image(systemName: pinned ? "star.fill" : "star").font(.caption)
                     .foregroundStyle(pinned ? theme.accent : theme.etch)
-            }.help(pinned ? "Quitar de favoritos" : "Añadir a favoritos")
+            }.help(
+                pinned
+                    ? language.pick("Remove from favorites", "Quitar de favoritos")
+                    : language.pick("Add to favorites", "Añadir a favoritos")
+            )
         }
         .buttonStyle(OfficinaButton())
         .background(active ? theme.accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 8))

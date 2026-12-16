@@ -11,10 +11,6 @@ enum Finish: String, CaseIterable {
         case .porcelana: .light
         }
     }
-
-    var title: String {
-        self == .system ? "Sistema" : rawValue.capitalized
-    }
 }
 
 struct OfficinaTheme: Sendable {
@@ -131,6 +127,7 @@ struct Segments<Value: Hashable>: View {
 }
 
 struct CopyButton: View {
+    @Environment(\.appLanguage) private var language
     let text: String
     @State private var confirmation: UUID?
 
@@ -140,7 +137,9 @@ struct CopyButton: View {
             if NSPasteboard.general.setString(text, forType: .string) { confirmation = UUID() }
         } label: {
             Label(
-                confirmation == nil ? "Copiar" : "Copiado",
+                confirmation == nil
+                    ? language.pick("Copy", "Copiar")
+                    : language.pick("Copied", "Copiado"),
                 systemImage: confirmation == nil ? "doc.on.doc" : "checkmark")
         }
         .buttonStyle(OfficinaButton(primary: true, confirmed: confirmation != nil))
@@ -156,6 +155,7 @@ struct CopyButton: View {
 
 struct OfficinaToggle: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
@@ -203,7 +203,9 @@ struct OfficinaToggle: View {
         .opacity(enabled ? 1 : 0.45)
         .onHover { hovering = $0 }
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "Activado" : "Desactivado")
+        .accessibilityValue(
+            isOn ? language.pick("On", "Activado") : language.pick("Off", "Desactivado")
+        )
         .accessibilityAddTraits(.isButton)
     }
 }

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct GenericToolView: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     let tool: AnyCassettoTool
 
     @State private var stringValues: [String: String] = [:]
@@ -31,9 +32,9 @@ struct GenericToolView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(tool.displayTitle)
+            Text(tool.displayTitle(in: language))
                 .font(.title2.weight(.semibold))
-            Text(tool.friendlySummary)
+            Text(tool.friendlySummary(in: language))
                 .foregroundStyle(theme.muted)
         }
     }
@@ -41,8 +42,13 @@ struct GenericToolView: View {
     @ViewBuilder
     private var parametersForm: some View {
         if tool.descriptor.inputSchema.parameters.isEmpty {
-            Text("Esta herramienta no requiere parámetros.")
-                .foregroundStyle(theme.muted)
+            Text(
+                language.pick(
+                    "This tool does not require any parameters.",
+                    "Esta herramienta no requiere parámetros."
+                )
+            )
+            .foregroundStyle(theme.muted)
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(tool.descriptor.inputSchema.parameters) { parameter in
@@ -58,8 +64,8 @@ struct GenericToolView: View {
             get: { stringValues[parameter.name] ?? "" },
             set: { stringValues[parameter.name] = $0 }
         )
-        let title = AppCopy.parameterTitle(toolID: tool.id, parameter: parameter)
-        let description = AppCopy.parameterDescription(toolID: tool.id, parameter: parameter)
+        let title = AppCopy.parameterTitle(toolID: tool.id, parameter: parameter, in: language)
+        let description = AppCopy.parameterDescription(toolID: tool.id, parameter: parameter, in: language)
         VStack(alignment: .leading, spacing: 6) {
             switch parameter.kind {
             case .boolean:
@@ -78,11 +84,15 @@ struct GenericToolView: View {
                 Text(title).font(.headline)
                 if options.count <= 4 {
                     Segments(options: options, selection: selection) {
-                        AppCopy.choiceLabel(toolID: tool.id, parameterName: parameter.name, value: $0)
+                        AppCopy.choiceLabel(
+                            toolID: tool.id, parameterName: parameter.name, value: $0, in: language
+                        )
                     }
                 } else {
                     OfficinaSelect(options: options, selection: selection) {
-                        AppCopy.choiceLabel(toolID: tool.id, parameterName: parameter.name, value: $0)
+                        AppCopy.choiceLabel(
+                            toolID: tool.id, parameterName: parameter.name, value: $0, in: language
+                        )
                     }
                 }
             case .multilineString:
@@ -110,7 +120,8 @@ struct GenericToolView: View {
                                 else {
                                     errorMessage =
                                         parameter.kind == .directoryPath
-                                        ? "Arrastra una carpeta." : "Arrastra un archivo."
+                                        ? language.pick("Drop a folder.", "Arrastra una carpeta.")
+                                        : language.pick("Drop a file.", "Arrastra un archivo.")
                                     return
                                 }
                                 errorMessage = nil
@@ -121,7 +132,7 @@ struct GenericToolView: View {
                         Button {
                             choosePath(parameter)
                         } label: {
-                            Label("Elegir…", systemImage: "folder")
+                            Label(language.pick("Choose…", "Elegir…"), systemImage: "folder")
                         }.buttonStyle(OfficinaButton())
                     } else {
                         field
@@ -138,13 +149,18 @@ struct GenericToolView: View {
     private var actionBar: some View {
         HStack {
             Button(action: execute) {
-                Label(isRunning ? "Ejecutando…" : "Ejecutar", systemImage: "play.fill")
+                Label(
+                    isRunning
+                        ? language.pick("Running…", "Ejecutando…")
+                        : language.pick("Run", "Ejecutar"),
+                    systemImage: "play.fill"
+                )
             }
             .buttonStyle(OfficinaButton(primary: true))
             .disabled(isRunning)
 
             if isRunning {
-                Button("Cancelar", role: .destructive) {
+                Button(language.pick("Cancel", "Cancelar"), role: .destructive) {
                     currentTask?.cancel()
                 }
                 .buttonStyle(OfficinaButton())
@@ -177,7 +193,7 @@ struct GenericToolView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Resultado", systemImage: "checkmark.circle")
+                    Label(language.pick("Result", "Resultado"), systemImage: "checkmark.circle")
                         .font(.headline)
                         .foregroundStyle(theme.success)
                     Spacer()
@@ -191,8 +207,13 @@ struct GenericToolView: View {
 
                 if !outputPaths.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(outputPaths.count) archivo(s) guardados")
-                            .foregroundStyle(theme.muted)
+                        Text(
+                            language.pick(
+                                "\(outputPaths.count) file(s) saved",
+                                "\(outputPaths.count) archivo(s) guardados"
+                            )
+                        )
+                        .foregroundStyle(theme.muted)
                         ForEach(outputPaths, id: \.self) { path in
                             HStack(spacing: 10) {
                                 Image(systemName: "doc")
@@ -212,10 +233,10 @@ struct GenericToolView: View {
                         ForEach(orderedKeys, id: \.self) { key in
                             if let value = fields[key], value != .null {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(AppCopy.fieldLabel(key))
+                                    Text(AppCopy.fieldLabel(key, in: language))
                                         .font(OfficinaTheme.caption)
                                         .foregroundStyle(theme.muted)
-                                    Text(AppCopy.formattedValue(key: key, value: value))
+                                    Text(AppCopy.formattedValue(key: key, value: value, in: language))
                                         .font(OfficinaTheme.code)
                                         .textSelection(.enabled)
                                 }

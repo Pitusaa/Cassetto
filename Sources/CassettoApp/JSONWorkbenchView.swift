@@ -25,6 +25,7 @@ struct JSONWorkbenchView: View {
     }
 
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @State private var request = Request()
     @State private var lastProcessedSource = ""
     @State private var result: JSONToolOutput?
@@ -35,34 +36,40 @@ struct JSONWorkbenchView: View {
             HStack(spacing: 18) {
                 Segments(options: JSONTool.Action.allCases, selection: $request.action) { action in
                     switch action {
-                    case .format: "Formatear"
-                    case .minify: "Minificar"
-                    case .validate: "Validar"
+                    case .format: language.pick("Format", "Formatear")
+                    case .minify: language.pick("Minify", "Minificar")
+                    case .validate: language.pick("Validate", "Validar")
                     }
                 }
                 Spacer(minLength: 0)
-                OfficinaToggle("Ordenar claves", isOn: $request.sortKeys)
+                OfficinaToggle(language.pick("Sort keys", "Ordenar claves"), isOn: $request.sortKeys)
                     .disabled(request.action == .validate)
                 OfficinaSelect(
-                    label: "Sangría",
+                    label: language.pick("Indent", "Sangría"),
                     options: Array(JSONTool.indentRange),
                     selection: $request.indent
-                ) { "\($0) esp." }
+                ) { language.pick("\($0) sp.", "\($0) esp.") }
                 .disabled(request.action != .format)
             }.foregroundStyle(theme.muted).frame(height: 66).zIndex(20)
 
             HSplitView {
                 VStack(spacing: 0) {
                     HStack {
-                        Label("Entrada", systemImage: "pencil").fontWeight(.medium)
+                        Label(language.pick("Input", "Entrada"), systemImage: "pencil").fontWeight(.medium)
                         Spacer()
                         OfficinaMenu(
-                            title: "Ejemplo",
+                            title: language.pick("Sample", "Ejemplo"),
                             actions: [
-                                OfficinaMenuAction("JSON válido", symbol: "checkmark.circle") {
+                                OfficinaMenuAction(
+                                    language.pick("Valid JSON", "JSON válido"),
+                                    symbol: "checkmark.circle"
+                                ) {
                                     request.source = Self.sample
                                 },
-                                OfficinaMenuAction("JSON con error", symbol: "exclamationmark.triangle") {
+                                OfficinaMenuAction(
+                                    language.pick("Invalid JSON", "JSON con error"),
+                                    symbol: "exclamationmark.triangle"
+                                ) {
                                     request.source = Self.sample.replacingOccurrences(
                                         of: "true,", with: "true")
                                 },
@@ -74,7 +81,9 @@ struct JSONWorkbenchView: View {
                 VStack(spacing: 0) {
                     HStack {
                         Label(
-                            request.action == .validate ? "Validación" : "Salida",
+                            request.action == .validate
+                                ? language.pick("Validation", "Validación")
+                                : language.pick("Output", "Salida"),
                             systemImage: "text.alignleft"
                         )
                         .fontWeight(.medium)
@@ -86,17 +95,26 @@ struct JSONWorkbenchView: View {
                             JSONEditor(text: .constant(output), editable: false)
                         } else if let result, let line = result.line, let column = result.column {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Línea \(line), columna \(column)").font(.headline)
+                                Text(
+                                    language.pick(
+                                        "Line \(line), column \(column)",
+                                        "Línea \(line), columna \(column)"
+                                    )
+                                )
+                                .font(.headline)
                                 Text(result.errorMessage ?? "")
                             }.foregroundStyle(theme.error).textSelection(.enabled).padding(18)
                         } else if let failure {
                             Text(failure).foregroundStyle(theme.error).padding(18)
                         } else if request.source.isEmpty {
-                            Text("Pega JSON en la entrada.").foregroundStyle(theme.muted).padding(18)
+                            Text(language.pick("Paste JSON on the left.", "Pega JSON en la entrada."))
+                                .foregroundStyle(theme.muted).padding(18)
                         } else if result?.valid == true {
-                            Label("JSON válido", systemImage: "checkmark.circle").foregroundStyle(
-                                theme.success
-                            ).padding(18)
+                            Label(
+                                language.pick("Valid JSON", "JSON válido"),
+                                systemImage: "checkmark.circle"
+                            )
+                            .foregroundStyle(theme.success).padding(18)
                         } else {
                             Color.clear
                         }
@@ -110,9 +128,14 @@ struct JSONWorkbenchView: View {
                     Text(status)
                 }.foregroundStyle(statusColor)
                 Text("\(request.source.utf8.count) bytes")
-                Text("\(request.source.count(where: \.isNewline) + 1) líneas")
+                Text(
+                    language.pick(
+                        "\(request.source.count(where: \.isNewline) + 1) lines",
+                        "\(request.source.count(where: \.isNewline) + 1) líneas"
+                    )
+                )
                 Spacer()
-                Text("Procesado en este Mac")
+                Text(language.pick("Processed on this Mac", "Procesado en este Mac"))
             }.font(OfficinaTheme.caption).monospacedDigit().foregroundStyle(theme.muted).frame(height: 42)
         }
         .padding(.horizontal, OfficinaTheme.inset)
@@ -151,10 +174,12 @@ struct JSONWorkbenchView: View {
     }
 
     private var status: String {
-        if request.source.isEmpty { return "Sin entrada" }
+        if request.source.isEmpty { return language.pick("Empty", "Sin entrada") }
         if failure != nil { return "Error" }
-        guard let result else { return "Analizando…" }
-        return result.valid ? "JSON válido" : "JSON inválido"
+        guard let result else { return language.pick("Checking…", "Analizando…") }
+        return result.valid
+            ? language.pick("Valid JSON", "JSON válido")
+            : language.pick("Invalid JSON", "JSON inválido")
     }
 
     private var statusColor: Color {

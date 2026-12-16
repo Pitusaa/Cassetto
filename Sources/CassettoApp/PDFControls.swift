@@ -21,14 +21,15 @@ struct PDFSource: Identifiable, Equatable, Sendable {
         }
     }
 
-    var details: String {
+    func details(in language: AppLanguage) -> String {
         let bytes = ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-        return "\(pages) pág. · \(bytes)"
+        return "\(pages) \(language.pick("pages", "pág.")) · \(bytes)"
     }
 }
 
 struct PDFSourcePicker: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @Environment(\.isEnabled) private var enabled
     @State private var targeted = false
     @Binding var loading: Bool
@@ -44,21 +45,33 @@ struct PDFSourcePicker: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(
                     source?.url.lastPathComponent
-                        ?? (multiple ? "Arrastra aquí dos o más PDF" : "Arrastra aquí un PDF")
+                        ?? (multiple
+                            ? language.pick("Drop two or more PDFs here", "Arrastra aquí dos o más PDF")
+                            : language.pick("Drop a PDF here", "Arrastra aquí un PDF"))
                 )
                 .font(.headline).lineLimit(1).truncationMode(.middle)
                 Text(
                     loading
-                        ? "Leyendo archivos…"
-                        : source?.details
+                        ? language.pick("Reading files…", "Leyendo archivos…")
+                        : source?.details(in: language)
                             ?? (multiple
-                                ? "Puedes cambiar el orden antes de unirlos."
-                                : "El reconocimiento se realiza en este Mac.")
+                                ? language.pick(
+                                    "You can reorder files before merging.",
+                                    "Puedes cambiar el orden antes de unirlos."
+                                )
+                                : language.pick(
+                                    "Text recognition runs locally on this Mac.",
+                                    "El reconocimiento se realiza en este Mac."
+                                ))
                 )
                 .font(OfficinaTheme.caption).foregroundStyle(theme.muted)
             }
             Spacer()
-            Button(multiple ? "Añadir PDFs…" : "Elegir PDF…") {
+            Button(
+                multiple
+                    ? language.pick("Add PDFs…", "Añadir PDFs…")
+                    : language.pick("Choose PDF…", "Elegir PDF…")
+            ) {
                 let panel = NSOpenPanel()
                 panel.allowedContentTypes = [.pdf]
                 panel.allowsMultipleSelection = multiple
@@ -100,6 +113,7 @@ struct PDFSourcePicker: View {
 
 struct PDFDestination: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     let type: UTType
     let suggestion: String
     @Binding var url: URL?
@@ -117,20 +131,30 @@ struct PDFDestination: View {
                     overwrite = false
                 }
             } label: {
-                Label(type == .pdf ? "Destino…" : "Guardar TXT…", systemImage: "folder")
+                Label(
+                    type == .pdf
+                        ? language.pick("Destination…", "Destino…")
+                        : language.pick("Save TXT…", "Guardar TXT…"),
+                    systemImage: "folder"
+                )
             }
-            Text(url?.path ?? (type == .pdf ? "Elige el PDF de salida" : "Opcional"))
-                .lineLimit(1).truncationMode(.middle).foregroundStyle(theme.muted)
-                .help(url?.path ?? "")
+            Text(
+                url?.path
+                    ?? (type == .pdf
+                        ? language.pick("Choose output PDF", "Elige el PDF de salida")
+                        : language.pick("Optional", "Opcional"))
+            )
+            .lineLimit(1).truncationMode(.middle).foregroundStyle(theme.muted)
+            .help(url?.path ?? "")
             if type != .pdf, url != nil {
-                Button("Quitar destino", systemImage: "xmark.circle") {
+                Button(language.pick("Clear destination", "Quitar destino"), systemImage: "xmark.circle") {
                     url = nil
                     overwrite = false
                 }.labelStyle(.iconOnly)
             }
             Spacer()
             if type == .pdf || url != nil {
-                OfficinaToggle("Sobrescribir", isOn: $overwrite)
+                OfficinaToggle(language.pick("Overwrite", "Sobrescribir"), isOn: $overwrite)
             }
         }.buttonStyle(OfficinaButton())
     }
@@ -175,6 +199,7 @@ final class PDFJob<Output: ToolOutput> {
 
 struct PDFRunBar<Output: ToolOutput>: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     let job: PDFJob<Output>
     let title: String
     let ready: Bool
@@ -185,7 +210,7 @@ struct PDFRunBar<Output: ToolOutput>: View {
             HStack {
                 ProgressView(value: job.progress).progressViewStyle(.linear).tint(theme.accent)
                 Text(job.progress, format: .percent.precision(.fractionLength(0))).monospacedDigit()
-                Button("Cancelar", action: job.cancel).buttonStyle(OfficinaButton())
+                Button(language.pick("Cancel", "Cancelar"), action: job.cancel).buttonStyle(OfficinaButton())
             }
         } else {
             Button(title, action: execute).buttonStyle(OfficinaButton(primary: true)).disabled(!ready)
@@ -198,10 +223,11 @@ struct PDFRunBar<Output: ToolOutput>: View {
 }
 
 struct PDFRevealButton: View {
+    @Environment(\.appLanguage) private var language
     let path: String
 
     var body: some View {
-        Button("Mostrar en Finder", systemImage: "folder") {
+        Button(language.pick("Show in Finder", "Mostrar en Finder"), systemImage: "folder") {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         }.buttonStyle(OfficinaButton())
     }

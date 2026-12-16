@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PDFMergeView: View {
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @State private var sources: [PDFSource] = []
     @State private var destination: URL?
     @State private var overwrite = false
@@ -12,7 +13,7 @@ struct PDFMergeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Unir PDFs").font(.title2.weight(.semibold))
+                Text(language.pick("Merge PDFs", "Unir PDFs")).font(.title2.weight(.semibold))
                 Group {
                     PDFSourcePicker(loading: $loading, error: $job.error, multiple: true) {
                         sources.append(contentsOf: $0)
@@ -26,10 +27,16 @@ struct PDFMergeView: View {
                         }.recessed(theme)
                     }
                     PDFDestination(
-                        type: .pdf, suggestion: "Combinado.pdf", url: $destination, overwrite: $overwrite)
+                        type: .pdf,
+                        suggestion: language.pick("Merged.pdf", "Combinado.pdf"),
+                        url: $destination,
+                        overwrite: $overwrite
+                    )
                 }.disabled(job.running || loading)
                 PDFRunBar(
-                    job: job, title: "Unir PDFs", ready: !loading && sources.count >= 2 && destination != nil
+                    job: job,
+                    title: language.pick("Merge PDFs", "Unir PDFs"),
+                    ready: !loading && sources.count >= 2 && destination != nil
                 ) {
                     guard let destination else { return }
                     let input = PDFMergeTool.Input(
@@ -40,14 +47,17 @@ struct PDFMergeView: View {
                 if let result = job.output {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Label("PDF guardado", systemImage: "checkmark.circle").foregroundStyle(
-                                theme.success)
+                            Label(
+                                language.pick("PDF saved", "PDF guardado"),
+                                systemImage: "checkmark.circle"
+                            )
+                            .foregroundStyle(theme.success)
                             Spacer()
                             PDFRevealButton(path: result.outputPath)
                         }
                         Text(result.outputPath).textSelection(.enabled)
                         Text(
-                            "\(result.totalPageCount) pág. · \(ByteCountFormatter.string(fromByteCount: Int64(result.byteCount), countStyle: .file))"
+                            "\(result.totalPageCount) \(language.pick("pages", "pág.")) · \(ByteCountFormatter.string(fromByteCount: Int64(result.byteCount), countStyle: .file))"
                         )
                         .foregroundStyle(theme.muted).monospacedDigit()
                     }.padding(16).recessed(theme)
@@ -64,12 +74,16 @@ struct PDFMergeView: View {
             Text("\(index + 1)").monospacedDigit().foregroundStyle(theme.accent).frame(minWidth: 24)
             Text(source.url.lastPathComponent).lineLimit(1).truncationMode(.middle).help(source.url.path)
             Spacer()
-            Text(source.details).font(OfficinaTheme.caption).foregroundStyle(theme.muted)
-            Button("Subir", systemImage: "chevron.up") { sources.swapAt(index, index - 1) }
-                .disabled(index == 0)
-            Button("Bajar", systemImage: "chevron.down") { sources.swapAt(index, index + 1) }
-                .disabled(index == sources.count - 1)
-            Button("Quitar", systemImage: "xmark") { sources.remove(at: index) }
+            Text(source.details(in: language)).font(OfficinaTheme.caption).foregroundStyle(theme.muted)
+            Button(language.pick("Move up", "Subir"), systemImage: "chevron.up") {
+                sources.swapAt(index, index - 1)
+            }
+            .disabled(index == 0)
+            Button(language.pick("Move down", "Bajar"), systemImage: "chevron.down") {
+                sources.swapAt(index, index + 1)
+            }
+            .disabled(index == sources.count - 1)
+            Button(language.pick("Remove", "Quitar"), systemImage: "xmark") { sources.remove(at: index) }
         }
         .buttonStyle(OfficinaButton()).labelStyle(.iconOnly)
         .padding(.horizontal, 12).padding(.vertical, 7)

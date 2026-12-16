@@ -4,13 +4,21 @@ import SwiftUI
 struct MCPConfigSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     private let snippet = Result { try MCPClientConfig.snippet() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Conectar con asistentes de IA", systemImage: "sparkles").font(.title3.weight(.semibold))
+            Label(
+                language.pick("Connect AI Assistants", "Conectar con asistentes de IA"),
+                systemImage: "sparkles"
+            )
+            .font(.title3.weight(.semibold))
             Text(
-                "Copia esta configuración en Claude, Cursor, Codex o VS Code para que puedan usar las herramientas de Cassetto directamente en tu Mac (sin subir archivos a internet)."
+                language.pick(
+                    "Copy this configuration into Claude, Cursor, Codex, or VS Code so they can run Cassetto tools locally on your Mac without uploading files.",
+                    "Copia esta configuración en Claude, Cursor, Codex o VS Code para que puedan usar las herramientas de Cassetto directamente en tu Mac (sin subir archivos a internet)."
+                )
             )
             .foregroundStyle(theme.muted)
             switch snippet {
@@ -33,6 +41,7 @@ struct MCPConfigSheet: View {
     }
 
     private var closeButton: some View {
-        Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(OfficinaButton())
+        Button(language.pick("Close", "Cerrar")) { dismiss() }.keyboardShortcut(.cancelAction)
+            .buttonStyle(OfficinaButton())
     }
 }

@@ -7,10 +7,11 @@ struct CommandDrawerView: View {
     @Binding var presented: Bool
     let open: (AnyCassettoTool) -> Void
     @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
     @State private var query = ""
     @State private var index = 0
     private var results: [AnyCassettoTool] {
-        registry.allTools().filter { $0.matches(query: query) }
+        registry.allTools().filter { $0.matches(query: query, in: language) }
     }
 
     var body: some View {
@@ -20,7 +21,10 @@ struct CommandDrawerView: View {
                 HStack {
                     Image(systemName: "magnifyingglass")
                     SearchField(
-                        query: $query, move: move,
+                        query: $query,
+                        placeholder: language.pick("Search for a tool…", "Buscar una herramienta…"),
+                        accessibilityLabel: language.pick("Search tools", "Buscar herramientas"),
+                        move: move,
                         submit: {
                             if results.indices.contains(index) { choose(results[index]) }
                         }, cancel: { presented = false }
@@ -33,7 +37,9 @@ struct CommandDrawerView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 0) {
-                            if results.isEmpty { Text("Sin resultados").padding() }
+                            if results.isEmpty {
+                                Text(language.pick("No results", "Sin resultados")).padding()
+                            }
                             ForEach(Array(results.enumerated()), id: \.element.id) { offset, tool in
                                 Button {
                                     choose(tool)
@@ -41,9 +47,9 @@ struct CommandDrawerView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: tool.symbol).frame(width: 24).foregroundStyle(
                                             theme.key)
-                                        Text(tool.displayTitle)
+                                        Text(tool.displayTitle(in: language))
                                         Spacer()
-                                        Text(tool.descriptor.category.localizedTitle)
+                                        Text(tool.descriptor.category.localizedTitle(in: language))
                                             .font(OfficinaTheme.caption)
                                             .foregroundStyle(theme.muted)
                                     }.padding(.horizontal, 12).frame(height: 43).contentShape(Rectangle())
@@ -60,7 +66,8 @@ struct CommandDrawerView: View {
                     .frame(height: CGFloat(min(8, max(1, results.count))) * 43)
                     .onChange(of: index) { proxy.scrollTo(index) }
                 }.padding(8)
-                Text("↑ ↓  Elegir      ↵  Abrir").font(OfficinaTheme.caption).foregroundStyle(theme.muted)
+                Text(language.pick("↑ ↓  Select      ↵  Open", "↑ ↓  Elegir      ↵  Abrir"))
+                    .font(OfficinaTheme.caption).foregroundStyle(theme.muted)
                     .padding(.bottom, 14)
             }
             .frame(width: 490)
@@ -85,6 +92,8 @@ struct CommandDrawerView: View {
 // Handle navigation before the field editor consumes arrow keys as cursor movement.
 private struct SearchField: NSViewRepresentable {
     @Binding var query: String
+    let placeholder: String
+    let accessibilityLabel: String
     let move: (Int) -> Void
     let submit: () -> Void
     let cancel: () -> Void
@@ -93,8 +102,8 @@ private struct SearchField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Buscar una herramienta…"
-        field.setAccessibilityLabel("Buscar herramientas")
+        field.placeholderString = placeholder
+        field.setAccessibilityLabel(accessibilityLabel)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -107,6 +116,8 @@ private struct SearchField: NSViewRepresentable {
 
     func updateNSView(_ field: NSTextField, context: Context) {
         context.coordinator.parent = self
+        field.placeholderString = placeholder
+        field.setAccessibilityLabel(accessibilityLabel)
         if field.stringValue != query { field.stringValue = query }
     }
 
