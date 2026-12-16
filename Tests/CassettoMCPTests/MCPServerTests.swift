@@ -111,4 +111,53 @@ struct MCPServerTests {
         )
         #expect(response?.error?.code == JSONRPCError.methodNotFound)
     }
+
+    @Test("StdioTransport responds immediately while stdin remains open")
+    func interactiveStdioRespondsWithoutEOF() async throws {
+        let clientToServer = Pipe()
+        let serverToClient = Pipe()
+
+        var registry = ToolRegistry()
+        registry.register(ReverseTool())
+        let server = MCPServer(registry: registry)
+        let transport = StdioTransport(
+            input: clientToServer.fileHandleForReading,
+            output: serverToClient.fileHandleForWriting
+        )
+
+        let serverTask = Task {
+            try await server.run(transport: transport)
+        }
+
+        let responseTransport = StdioTransport(
+            input: serverToClient.fileHandleForReading,
+            output: FileHandle.nullDevice
+        )
+
+        // Send initialize WITHOUT closing stdin
+        let initRequest = Data(#"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#.utf8) + Data([0x0A])
+        try clientToServer.fileHandleForWriting.write(contentsOf: initRequest)
+
+        let initReplyData = try await responseTransport.receive()
+        let initReply = try #require(initReplyData)
+        let initResponse = try JSONDecoder().decode(JSONRPCResponse.self, from: initReply)
+        #expect(initResponse.id == .integer(1))
+        #expect(
+            initResponse.result?.objectValue?["protocolVersion"]
+                == .string(MCPProtocol.protocolVersion)
+        )
+
+        // Send a second request on the same open stream
+        let pingRequest = Data(#"{"jsonrpc":"2.0","id":2,"method":"ping"}"#.utf8) + Data([0x0A])
+        try clientToServer.fileHandleForWriting.write(contentsOf: pingRequest)
+
+        let pingReplyData = try await responseTransport.receive()
+        let pingReply = try #require(pingReplyData)
+        let pingResponse = try JSONDecoder().decode(JSONRPCResponse.self, from: pingReply)
+        #expect(pingResponse.id == .integer(2))
+        #expect(pingResponse.error == nil)
+
+        try clientToServer.fileHandleForWriting.close()
+        try await serverTask.value
+    }
 }

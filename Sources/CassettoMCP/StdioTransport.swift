@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Line-delimited JSON-RPC transport over standard input/output.
@@ -27,7 +28,7 @@ public final class StdioTransport: MCPTransport, @unchecked Sendable {
                 return trimmed
             }
 
-            let chunk = try input.read(upToCount: 4096) ?? Data()
+            let chunk = try readAvailableBytes()
             if chunk.isEmpty {
                 if !buffer.isEmpty {
                     let remaining = trimWhitespace(buffer)
@@ -44,6 +45,24 @@ public final class StdioTransport: MCPTransport, @unchecked Sendable {
         var payload = data
         payload.append(0x0A)
         try output.write(contentsOf: payload)
+    }
+
+    /// Reads whatever bytes are currently available from the file descriptor without waiting to fill 4096 bytes.
+    private func readAvailableBytes() throws -> Data {
+        var raw = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = Darwin.read(input.fileDescriptor, &raw, raw.count)
+            if count > 0 {
+                return Data(raw[..<count])
+            }
+            if count == 0 {
+                return Data()
+            }
+            if errno == EINTR {
+                continue
+            }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
     }
 
     private func trimWhitespace(_ data: Data) -> Data {
