@@ -1,113 +1,227 @@
 import CassettoCore
-import CassettoMCP
+import CassettoDevTools
 import SwiftUI
 
 @main
 struct CassettoApp: App {
-    private let registry = ToolRegistry.makeDefault()
+    private let registry = ToolRegistry(tools: DevToolsModule.allTools())
+    @AppStorage("appearance") private var finish = Finish.system
 
     var body: some Scene {
         WindowGroup(CassettoInfo.name) {
-            RootView(registry: registry)
+            RootView(registry: registry, finish: $finish)
+                .preferredColorScheme(finish.scheme)
                 .frame(minWidth: 920, minHeight: 600)
         }
         .defaultSize(width: 1080, height: 700)
+        .windowStyle(.hiddenTitleBar)
+    }
+}
+
+extension AnyCassettoTool {
+    var displayTitle: String {
+        switch id {
+        case "dev.json": "JSON Workbench"
+        case "dev.jwt": "JWT Inspector"
+        default: descriptor.name
+        }
+    }
+
+    var symbol: String {
+        switch id {
+        case "dev.json": "curlybraces"
+        case "dev.jwt": "lock.shield"
+        case "dev.hash": "number"
+        case "dev.timestamp": "clock"
+        case "dev.uuid": "touchid"
+        case "dev.base64": "chevron.left.forwardslash.chevron.right"
+        default: descriptor.category.symbolName
+        }
     }
 }
 
 private struct RootView: View {
     let registry: ToolRegistry
+    @Binding var finish: Finish
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @AppStorage("pinnedTools") private var favorites = ""
+    @State private var category: ToolCategory? = .developer
+    @State private var selected = "dev.json"
+    @State private var expanded = true
+    @State private var searching = false
+    @State private var configuration = false
 
-    @State private var selectedCategory: ToolCategory? = .developer
-    @State private var selectedToolID: String?
-    @State private var searchQuery = ""
-    @State private var showingMCPConfig = false
-
-    private var filteredTools: [AnyCassettoTool] {
-        let base: [AnyCassettoTool]
-        if searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if let selectedCategory {
-                base = registry.tools(in: selectedCategory)
-            } else {
-                base = registry.allTools()
-            }
-        } else {
-            base = registry.search(searchQuery)
-        }
-        return base
-    }
-
-    private var selectedTool: AnyCassettoTool? {
-        guard let selectedToolID else { return nil }
-        return registry.tool(id: selectedToolID)
+    private var theme: OfficinaTheme { OfficinaTheme(dark: scheme == .dark) }
+    private var pins: Set<String> { Set(favorites.split(separator: ",").map(String.init)) }
+    private var tools: [AnyCassettoTool] {
+        if let category { return registry.tools(in: category) }
+        return registry.allTools().filter { pins.contains($0.id) }
     }
 
     var body: some View {
-        NavigationSplitView {
-            List(selection: $selectedCategory) {
-                Section("Categories") {
-                    ForEach(ToolCategory.allCases) { category in
-                        Label(category.displayName, systemImage: category.symbolName)
-                            .tag(Optional(category))
-                            .badge(registry.tools(in: category).count)
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                topBar
+                theme.line.frame(height: 1)
+                HStack(spacing: 0) {
+                    rail
+                    theme.line.frame(width: 1)
+                    HStack(spacing: 0) {
+                        toolList
+                        theme.line.frame(width: 1)
                     }
+                    .frame(width: 211, alignment: .trailing)
+                    .opacity(expanded ? 1 : 0)
+                    .frame(width: expanded ? 211 : 0, alignment: .trailing)
+                    .clipped()
+                    .allowsHitTesting(expanded)
+                    .accessibilityHidden(!expanded)
+                    workspace.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .listStyle(.sidebar)
-            .navigationTitle(CassettoInfo.name)
-        } content: {
-            Group {
-                if filteredTools.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Tools Yet", systemImage: selectedCategory?.symbolName ?? "tray")
-                    } description: {
-                        Text(
-                            "Tools registered in \(selectedCategory?.displayName ?? "Cassetto") will appear here automatically."
-                        )
-                    }
-                } else {
-                    List(filteredTools, selection: $selectedToolID) { tool in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(tool.descriptor.name)
-                                .font(.headline)
-                            Text(tool.descriptor.summary)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                        .padding(.vertical, 4)
-                        .tag(tool.descriptor.id)
-                    }
-                }
-            }
-            .navigationTitle(selectedCategory?.displayName ?? "All Tools")
-            .searchable(text: $searchQuery, prompt: "Search tools")
-        } detail: {
-            if let selectedTool {
-                GenericToolView(tool: selectedTool)
-                    .id(selectedTool.descriptor.id)
-            } else {
-                ContentUnavailableView {
-                    Label("Select a Tool", systemImage: "wrench.and.screwdriver")
-                } description: {
-                    Text(
-                        "Everything runs locally on your Mac. Use the sidebar, CLI (`cassetto`), or local MCP server."
-                    )
+            .disabled(searching)
+            .accessibilityHidden(searching)
+            if searching {
+                CommandDrawerView(registry: registry, presented: $searching) { tool in
+                    category = tool.descriptor.category
+                    selected = tool.id
+                    withAnimation(reduced ? nil : .spring(duration: 0.24, bounce: 0)) { expanded = true }
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showingMCPConfig = true
-                } label: {
-                    Label("MCP Setup", systemImage: "terminal")
-                }
-                .help("Show local MCP configuration")
+        .background(theme.canvas.ignoresSafeArea())
+        .sheet(isPresented: $configuration) { MCPConfigSheet() }
+        .foregroundStyle(theme.ink)
+        .tint(theme.key)
+        .environment(\.officina, theme)
+        .transaction { if reduced { $0.disablesAnimations = true } }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "tray.full").font(.system(size: 21))
+            Text(CassettoInfo.name).font(.system(size: 18, weight: .bold)).tracking(-0.55)
+            Button {
+                withAnimation(reduced ? nil : .spring(duration: 0.24, bounce: 0)) { expanded.toggle() }
+            } label: {
+                Image(systemName: "sidebar.left")
             }
+            .keyboardShortcut("b").help("Mostrar u ocultar herramientas (⌘B)")
+            Spacer()
+            Button {
+                searching = true
+            } label: {
+                HStack {
+                    Label("Herramientas", systemImage: "magnifyingglass")
+                    Spacer()
+                    Text("⌘K").font(OfficinaTheme.caption)
+                }.frame(width: 165, height: 32)
+            }
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
+            .keyboardShortcut("k")
+            Spacer()
+            Segments(options: Finish.allCases, selection: $finish) { $0.title }
+                .font(OfficinaTheme.caption).accessibilityLabel("Apariencia")
+            Button("MCP · stdio") { configuration = true }
+                .background(theme.surface, in: Capsule())
+                .help("Configuración local de MCP. No se comprueba la conexión.")
         }
-        .sheet(isPresented: $showingMCPConfig) {
-            MCPConfigSheet()
+        .buttonStyle(OfficinaButton())
+        .padding(.horizontal, 20).frame(height: 64)
+    }
+
+    private var rail: some View {
+        VStack(spacing: 8) {
+            railButton(nil)
+            theme.line.frame(width: 26, height: 1)
+            ForEach(ToolCategory.allCases) { railButton($0) }
+            Spacer()
+        }.padding(.top, 14).frame(width: 52)
+    }
+
+    private func railButton(_ item: ToolCategory?) -> some View {
+        let active = category == item
+        let empty = item.map { registry.tools(in: $0).isEmpty } ?? false
+        let name = item?.displayName ?? "Favoritos"
+        return Button {
+            category = item
+            withAnimation(reduced ? nil : .spring(duration: 0.24, bounce: 0)) { expanded = true }
+            if !tools.contains(where: { $0.id == selected }), let first = tools.first { selected = first.id }
+        } label: {
+            Image(systemName: item?.symbolName ?? "star")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(active ? theme.accent : theme.muted)
+                .frame(width: 20, height: 36)
+        }
+        .buttonStyle(OfficinaButton()).disabled(empty)
+        .background(active ? theme.accent.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .frame(width: 52)
+        .overlay(alignment: .leading) {
+            if active { Capsule().fill(theme.accent).frame(width: 3, height: 20) }
+        }
+        .accessibilityLabel(name).accessibilityAddTraits(active ? .isSelected : [])
+        .help(empty ? "\(name) · Sin herramientas" : name)
+    }
+
+    private var toolList: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(category?.displayName ?? "Favoritos")
+                        .font(OfficinaTheme.caption.weight(.semibold)).foregroundStyle(theme.muted)
+                        .padding(.horizontal, 10).frame(height: 38)
+                    if tools.isEmpty {
+                        Text("Marca una herramienta con ★ para verla aquí.")
+                            .foregroundStyle(theme.muted).padding(10)
+                    }
+                    ForEach(Array(tools.enumerated()), id: \.element.id) { index, tool in
+                        row(tool, index: index).id(tool.id)
+                    }
+                }.padding(9)
+            }
+            .onChange(of: selected, initial: true) { reader.scrollTo(selected) }
+        }.frame(width: 210)
+    }
+
+    private func row(_ tool: AnyCassettoTool, index: Int) -> some View {
+        let active = selected == tool.id
+        let pinned = pins.contains(tool.id)
+        return HStack(spacing: 0) {
+            Button {
+                selected = tool.id
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: tool.symbol).frame(width: 17)
+                    Text(tool.displayTitle).lineLimit(1).fontWeight(.medium)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(active ? theme.accent : theme.ink)
+                .frame(height: 36).contentShape(Rectangle())
+            }
+            .keyboardShortcut(index < 9 ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1)))) : nil)
+            .help(index < 9 ? "\(tool.descriptor.summary)  ⌘\(index+1)" : tool.descriptor.summary)
+            .accessibilityAddTraits(active ? .isSelected : [])
+            Button {
+                var ids = pins
+                if pinned { ids.remove(tool.id) } else { ids.insert(tool.id) }
+                favorites = ids.sorted().joined(separator: ",")
+            } label: {
+                Image(systemName: pinned ? "star.fill" : "star").font(.caption)
+                    .foregroundStyle(pinned ? theme.accent : theme.etch)
+            }.help(pinned ? "Quitar de favoritos" : "Añadir a favoritos")
+        }
+        .buttonStyle(OfficinaButton())
+        .background(active ? theme.accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder private var workspace: some View {
+        if let tool = registry.tool(id: selected) {
+            switch selected {
+            case "dev.json": JSONWorkbenchView()
+            case "dev.jwt": JWTInspectorView()
+            default: GenericToolView(tool: tool).id(selected)
+            }
         }
     }
 }

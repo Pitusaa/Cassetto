@@ -11,13 +11,13 @@
 - [x] MIT license, `AGENTS.md`, `CONTRIBUTING.md`, `scripts/build-app.sh`, GitHub Actions CI
 
 ### Phase 1 — Developer Tools (In-Memory Vertical Slice)
-- [ ] `dev.json` — format, minify, validate with error location
-- [ ] `dev.base64` — standard and URL-safe encode/decode
-- [ ] `dev.hash` — SHA-256, SHA-512, MD5 (text or file path)
-- [ ] `dev.uuid` — v4 / v7 generator (single or batch)
-- [ ] `dev.jwt` — decode header/payload and expiration check
-- [ ] `dev.timestamp` — Unix ↔ ISO-8601 ↔ local/UTC conversion
-- [ ] Dedicated SwiftUI views for `dev.json` and `dev.jwt`
+- [x] `dev.json` — format, minify, validate with error location
+- [x] `dev.base64` — standard and URL-safe encode/decode
+- [x] `dev.hash` — SHA-256, SHA-512, MD5 (text or file path)
+- [x] `dev.uuid` — v4 / v7 generator (single or batch)
+- [x] `dev.jwt` — decode header/payload and expiration check
+- [x] `dev.timestamp` — Unix ↔ ISO-8601 ↔ local/UTC conversion
+- [x] Dedicated SwiftUI views for `dev.json` and `dev.jwt` (Officina v4 — Nocturno & Porcelana, Layout A)
 
 ### Phase 2 — Documents & PDF (`PDFKit` + `Vision`)
 - [ ] `pdf.info` — page count, dimensions, metadata, encryption status

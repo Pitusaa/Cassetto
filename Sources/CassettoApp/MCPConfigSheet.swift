@@ -1,53 +1,36 @@
-import AppKit
 import CassettoMCP
 import SwiftUI
 
 struct MCPConfigSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var copied = false
-
-    private var snippet: String {
-        (try? MCPClientConfig.snippet()) ?? "{}"
-    }
+    @Environment(\.officina) private var theme
+    private let snippet = Result { try MCPClientConfig.snippet() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Local MCP Server Configuration")
-                .font(.title3.weight(.semibold))
-
-            Text(
-                "Add this block to your MCP client configuration (Claude Desktop, Claude Code, Cursor, Codex, or VS Code):"
-            )
-            .foregroundStyle(.secondary)
-
-            ScrollView {
-                Text(snippet)
-                    .font(.body.monospaced())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(12)
-            }
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-            .frame(height: 180)
-
-            HStack {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(snippet, forType: .string)
-                    copied = true
-                } label: {
-                    Label(copied ? "Copied" : "Copy JSON", systemImage: copied ? "checkmark" : "doc.on.doc")
+            Label("MCP · stdio", systemImage: "terminal").font(.title3.weight(.semibold))
+            Text("Añade este bloque a la configuración de tu cliente MCP para iniciar el servidor local.")
+                .foregroundStyle(theme.muted)
+            switch snippet {
+            case .success(let json):
+                ScrollView {
+                    Text(json).font(OfficinaTheme.code)
+                        .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(16)
+                }.frame(height: 180).recessed(theme)
+                HStack {
+                    CopyButton(text: json)
+                    Spacer()
+                    closeButton
                 }
-                .buttonStyle(.borderedProminent)
-
-                Spacer()
-
-                Button("Close") {
-                    dismiss()
-                }
+            case .failure(let error):
+                Text(error.localizedDescription).foregroundStyle(theme.error).textSelection(.enabled)
+                closeButton
             }
         }
-        .padding(20)
-        .frame(width: 520)
+        .foregroundStyle(theme.ink).padding(24).frame(width: 520).background(theme.canvas)
+    }
+
+    private var closeButton: some View {
+        Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(OfficinaButton())
     }
 }

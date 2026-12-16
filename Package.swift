@@ -13,6 +13,10 @@ let package = Package(
             targets: ["CassettoCore"]
         ),
         .library(
+            name: "CassettoDevTools",
+            targets: ["CassettoDevTools"]
+        ),
+        .library(
             name: "CassettoMCP",
             targets: ["CassettoMCP"]
         ),
@@ -30,20 +34,28 @@ let package = Package(
             name: "CassettoCore"
         ),
         .target(
+            name: "CassettoDevTools",
+            dependencies: ["CassettoCore"]
+        ),
+        .target(
             name: "CassettoMCP",
             dependencies: ["CassettoCore"]
         ),
         .executableTarget(
             name: "CassettoCLI",
-            dependencies: ["CassettoCore", "CassettoMCP"]
+            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoMCP"]
         ),
         .executableTarget(
             name: "CassettoApp",
-            dependencies: ["CassettoCore", "CassettoMCP"]
+            dependencies: ["CassettoCore", "CassettoDevTools", "CassettoMCP"]
         ),
         .testTarget(
             name: "CassettoCoreTests",
             dependencies: ["CassettoCore"]
+        ),
+        .testTarget(
+            name: "CassettoDevToolsTests",
+            dependencies: ["CassettoCore", "CassettoDevTools"]
         ),
         .testTarget(
             name: "CassettoMCPTests",

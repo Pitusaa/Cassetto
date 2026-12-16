@@ -1,7 +1,9 @@
+import AppKit
 import CassettoCore
 import SwiftUI
 
 struct GenericToolView: View {
+    @Environment(\.officina) private var theme
     let tool: AnyCassettoTool
 
     @State private var stringValues: [String: String] = [:]
@@ -15,12 +17,12 @@ struct GenericToolView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
-                Divider()
+                theme.line.frame(height: 1)
                 parametersForm
                 actionBar
                 resultSection
             }
-            .padding(24)
+            .padding(OfficinaTheme.inset)
         }
         .onAppear(perform: initializeDefaults)
         .onDisappear { currentTask?.cancel() }
@@ -36,18 +38,18 @@ struct GenericToolView: View {
                     .font(.caption.monospaced())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(.quaternary, in: Capsule())
+                    .background(theme.surface, in: Capsule())
             }
             Text(tool.descriptor.summary)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
         }
     }
 
     @ViewBuilder
     private var parametersForm: some View {
         if tool.descriptor.inputSchema.parameters.isEmpty {
-            Text("This tool takes no input parameters.")
-                .foregroundStyle(.secondary)
+            Text("Esta herramienta no requiere parámetros.")
+                .foregroundStyle(theme.muted)
         } else {
             VStack(alignment: .leading, spacing: 14) {
                 ForEach(tool.descriptor.inputSchema.parameters) { parameter in
@@ -59,10 +61,14 @@ struct GenericToolView: View {
 
     @ViewBuilder
     private func parameterField(_ parameter: ToolParameter) -> some View {
+        let value = Binding(
+            get: { stringValues[parameter.name] ?? "" },
+            set: { stringValues[parameter.name] = $0 }
+        )
         VStack(alignment: .leading, spacing: 4) {
             switch parameter.kind {
             case .boolean:
-                Toggle(
+                OfficinaToggle(
                     parameter.title,
                     isOn: Binding(
                         get: { boolValues[parameter.name] ?? false },
@@ -70,85 +76,87 @@ struct GenericToolView: View {
                     )
                 )
             case .choice(let options):
-                Picker(
-                    parameter.title,
-                    selection: Binding(
-                        get: { stringValues[parameter.name] ?? options.first ?? "" },
-                        set: { stringValues[parameter.name] = $0 }
-                    )
-                ) {
-                    ForEach(options, id: \.self) { option in
-                        Text(option).tag(option)
-                    }
+                let selection = Binding(
+                    get: { stringValues[parameter.name] ?? options.first ?? "" },
+                    set: { stringValues[parameter.name] = $0 }
+                )
+                Text(parameter.title).font(.headline)
+                if options.count <= 4 {
+                    Segments(options: options, selection: selection) { $0 }
+                } else {
+                    OfficinaSelect(options: options, selection: selection) { $0 }
                 }
             case .multilineString:
                 Text(parameter.title).font(.headline)
-                TextEditor(
-                    text: Binding(
-                        get: { stringValues[parameter.name] ?? "" },
-                        set: { stringValues[parameter.name] = $0 }
-                    )
-                )
-                .font(.body.monospaced())
-                .frame(minHeight: 100)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(.separator, lineWidth: 1)
-                )
+                TextEditor(text: value)
+                    .font(OfficinaTheme.code)
+                    .scrollContentBackground(.hidden)
+                    .padding(10).frame(minHeight: 100).recessed(theme)
             default:
                 Text(parameter.title).font(.headline)
-                TextField(
-                    parameter.description,
-                    text: Binding(
-                        get: { stringValues[parameter.name] ?? "" },
-                        set: { stringValues[parameter.name] = $0 }
-                    )
-                )
-                .textFieldStyle(.roundedBorder)
+                HStack {
+                    TextField(parameter.description, text: value)
+                        .textFieldStyle(.plain).padding(10).recessed(theme)
+                    if parameter.kind == .filePath || parameter.kind == .directoryPath {
+                        Button {
+                            choosePath(parameter)
+                        } label: {
+                            Label("Elegir…", systemImage: "folder")
+                        }.buttonStyle(OfficinaButton())
+                    }
+                }
             }
 
             Text(parameter.description)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(theme.muted)
         }
     }
 
     private var actionBar: some View {
         HStack {
             Button(action: execute) {
-                Label(isRunning ? "Running..." : "Run Tool", systemImage: "play.fill")
+                Label(isRunning ? "Ejecutando…" : "Ejecutar", systemImage: "play.fill")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(OfficinaButton(primary: true))
             .disabled(isRunning)
 
             if isRunning {
-                Button("Cancel", role: .destructive) {
+                Button("Cancelar", role: .destructive) {
                     currentTask?.cancel()
                 }
+                .buttonStyle(OfficinaButton())
                 ProgressView()
                     .controlSize(.small)
             }
         }
     }
 
+    private func choosePath(_ parameter: ToolParameter) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = parameter.kind == .directoryPath
+        panel.canChooseFiles = parameter.kind == .filePath
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            stringValues[parameter.name] = url.path
+        }
+    }
+
     @ViewBuilder
     private var resultSection: some View {
         if let errorMessage {
-            GroupBox("Error") {
-                Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-            }
-        }
-
-        if !outputText.isEmpty {
-            GroupBox("Output") {
-                Text(outputText)
-                    .font(.body.monospaced())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-            }
+            Label(errorMessage, systemImage: "exclamationmark.circle")
+                .foregroundStyle(theme.error).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(16).recessed(theme)
+        } else if !outputText.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Salida").font(.headline)
+                    Spacer()
+                    CopyButton(text: outputText)
+                }
+                Text(outputText).font(OfficinaTheme.code).textSelection(.enabled)
+            }.padding(16).recessed(theme)
         }
     }
 

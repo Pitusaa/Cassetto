@@ -1,4 +1,5 @@
 import CassettoCore
+import CassettoDevTools
 import CassettoMCP
 import Foundation
 
@@ -11,7 +12,7 @@ struct CassettoCLI {
 
     static func run(
         arguments: [String],
-        registry: ToolRegistry = .makeDefault()
+        registry: ToolRegistry = ToolRegistry(tools: DevToolsModule.allTools())
     ) async -> Int32 {
         guard let command = arguments.first else {
             printUsage()
