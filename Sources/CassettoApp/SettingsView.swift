@@ -78,12 +78,13 @@ struct SettingsView: View {
             settingRow(
                 title: language.pick("Appearance", "Apariencia"),
                 description: language.pick(
-                    "Follow macOS appearance or choose Nocturno (dark) or Porcelana (light).",
-                    "Sigue el aspecto de macOS o elige Nocturno (oscuro) o Porcelana (claro)."
+                    "Follow macOS appearance or choose Dark or Light mode.",
+                    "Sigue el aspecto de macOS o elige modo Oscuro o Claro."
                 )
             ) {
                 Segments(options: Finish.allCases, selection: $finish) { $0.title(in: language) }
                     .font(OfficinaTheme.caption)
+                    .fixedSize()
             }
 
             settingRow(

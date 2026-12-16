@@ -107,9 +107,11 @@ struct Segments<Value: Hashable>: View {
                     withAnimation(reduced ? nil : .spring(duration: 0.23, bounce: 0.1)) { selection = option }
                 } label: {
                     Text(title(option)).fontWeight(.medium)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(selected ? theme.ink : theme.muted)
-                        .padding(.horizontal, 6)
-                        .frame(minWidth: 56)
+                        .padding(.horizontal, 8)
+                        .frame(minWidth: 58)
                 }
                 .buttonStyle(OfficinaButton())
                 .background {

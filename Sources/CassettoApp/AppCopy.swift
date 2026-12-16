@@ -33,8 +33,8 @@ extension Finish {
     func title(in language: AppLanguage) -> String {
         switch self {
         case .system: language.pick("System", "Sistema")
-        case .nocturno: "Nocturno"
-        case .porcelana: "Porcelana"
+        case .nocturno: language.pick("Dark", "Oscuro")
+        case .porcelana: language.pick("Light", "Claro")
         }
     }
 }

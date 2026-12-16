@@ -108,15 +108,6 @@ private struct RootView: View {
             .background(theme.surface, in: RoundedRectangle(cornerRadius: 7))
             .keyboardShortcut("k")
             Spacer()
-            Button {
-                configuration = true
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 14, weight: .medium))
-            }
-            .keyboardShortcut(",")
-            .accessibilityLabel(language.pick("Settings", "Configuración"))
-            .help(language.pick("Settings (⌘,)", "Configuración (⌘,)"))
         }
         .buttonStyle(OfficinaButton())
         .padding(.horizontal, 20).frame(height: 64)
@@ -128,7 +119,24 @@ private struct RootView: View {
             theme.line.frame(width: 26, height: 1)
             ForEach(ToolCategory.allCases) { railButton($0) }
             Spacer()
-        }.padding(.top, 14).frame(width: 52)
+            theme.line.frame(width: 26, height: 1)
+            Button {
+                configuration = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(configuration ? theme.accent : theme.muted)
+                    .frame(width: 20, height: 36)
+            }
+            .buttonStyle(OfficinaButton())
+            .background(
+                configuration ? theme.accent.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8)
+            )
+            .frame(width: 52)
+            .keyboardShortcut(",")
+            .accessibilityLabel(language.pick("Settings", "Configuración"))
+            .help(language.pick("Settings (⌘,)", "Configuración (⌘,)"))
+        }.padding(.top, 14).padding(.bottom, 12).frame(width: 52)
     }
 
     private func railButton(_ item: ToolCategory?) -> some View {
