@@ -20,12 +20,12 @@
 - [x] Dedicated SwiftUI views for `dev.json` and `dev.jwt` (Officina v4 — Nocturno & Porcelana, Layout A)
 
 ### Phase 2 — Documents & PDF (`PDFKit` + `Vision`)
-- [ ] `pdf.info` — page count, dimensions, metadata, encryption status
-- [ ] `pdf.merge` — merge multiple PDFs in custom order
-- [ ] `pdf.split` — extract page ranges or split per page
-- [ ] `pdf.ocr` — local text extraction / searchable PDF with `Vision`
-- [ ] `pdf.export_images` — export pages to PNG/JPEG with configurable DPI
-- [ ] SwiftUI drag & drop, reorderable file list, and cancellable progress UI
+- [x] `pdf.info` — page count, dimensions, metadata, encryption status
+- [x] `pdf.merge` — merge multiple PDFs in custom order
+- [x] `pdf.split` — extract page ranges or split per page
+- [x] `pdf.ocr` — local text extraction with `Vision`
+- [x] `pdf.export_images` — export pages to PNG/JPEG with configurable DPI
+- [x] SwiftUI drag & drop, reorderable file list, and cancellable progress UI (Officina v4)
 
 ### Release `v0.1.0`
 - [ ] Release workflow on `v*` tags (`Cassetto.app` + `cassetto` binary + SHA-256 checksums)

@@ -1,6 +1,7 @@
 import AppKit
 import CassettoCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct GenericToolView: View {
     @Environment(\.officina) private var theme
@@ -31,7 +32,7 @@ struct GenericToolView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(tool.descriptor.name)
+                Text(tool.displayTitle)
                     .font(.title2.weight(.semibold))
                 Spacer()
                 Text(tool.descriptor.id)
@@ -95,14 +96,37 @@ struct GenericToolView: View {
             default:
                 Text(parameter.title).font(.headline)
                 HStack {
-                    TextField(parameter.description, text: value)
+                    let field = TextField(parameter.description, text: value)
                         .textFieldStyle(.plain).padding(10).recessed(theme)
                     if parameter.kind == .filePath || parameter.kind == .directoryPath {
+                        field.onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                            guard providers.count == 1, let provider = providers.first else { return false }
+                            let drop = provider.droppedFileURL()
+                            Task {
+                                guard let url = await drop.first(where: { @Sendable _ in true }),
+                                    let info = try? url.resourceValues(forKeys: [
+                                        .isDirectoryKey, .isRegularFileKey,
+                                    ]),
+                                    parameter.kind == .directoryPath
+                                        ? info.isDirectory == true : info.isRegularFile == true
+                                else {
+                                    errorMessage =
+                                        parameter.kind == .directoryPath
+                                        ? "Arrastra una carpeta." : "Arrastra un archivo."
+                                    return
+                                }
+                                errorMessage = nil
+                                value.wrappedValue = url.path
+                            }
+                            return true
+                        }
                         Button {
                             choosePath(parameter)
                         } label: {
                             Label("Elegir…", systemImage: "folder")
                         }.buttonStyle(OfficinaButton())
+                    } else {
+                        field
                     }
                 }
             }
@@ -246,6 +270,21 @@ struct GenericToolView: View {
                 outputText = try result.payload.toJSONString(prettyPrinted: true)
             } catch {
                 errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+extension NSItemProvider {
+    // Begin loading while the drop callback still has access to the provider.
+    func droppedFileURL() -> AsyncStream<URL> {
+        AsyncStream { continuation in
+            loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                defer { continuation.finish() }
+                guard let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL else {
+                    return
+                }
+                continuation.yield(url)
             }
         }
     }

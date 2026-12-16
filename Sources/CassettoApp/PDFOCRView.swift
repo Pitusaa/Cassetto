@@ -1,0 +1,103 @@
+import CassettoPDFTools
+import SwiftUI
+
+struct PDFOCRView: View {
+    @Environment(\.officina) private var theme
+    @State private var source: PDFSource?
+    @State private var loading = false
+    @State private var level = "accurate"
+    @State private var dpi = 200
+    @State private var pages = ""
+    @State private var languages = "es-ES, en-US"
+    @State private var destination: URL?
+    @State private var overwrite = false
+    @State private var job = PDFJob<PDFOCRTool.Output>()
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("OCR PDF").font(.title2.weight(.semibold))
+                Group {
+                    PDFSourcePicker(loading: $loading, error: $job.error, source: source) {
+                        source = $0.first
+                        destination = nil
+                        overwrite = false
+                        pages = ""
+                    }
+                    options
+                    PDFDestination(
+                        type: .plainText,
+                        suggestion: (source?.url.deletingPathExtension().lastPathComponent ?? "Texto")
+                            + ".txt", url: $destination, overwrite: $overwrite)
+                }.disabled(job.running || loading)
+                PDFRunBar(
+                    job: job, title: "Reconocer texto", ready: !loading && source != nil, execute: execute)
+                if let result = job.output {
+                    output(result)
+                }
+            }.padding(OfficinaTheme.inset)
+        }
+        .onChange(of: source) { job.reset() }
+        .onChange(of: destination) { job.reset() }
+        .onChange(of: pages) { job.reset() }
+        .onChange(of: languages) { job.reset() }
+        .onChange(of: level) { job.reset() }
+        .onChange(of: dpi) { job.reset() }
+        .onDisappear { job.cancel() }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("Reconocimiento").foregroundStyle(theme.muted)
+                Segments(options: ["accurate", "fast"], selection: $level) {
+                    $0 == "accurate" ? "Preciso" : "Rápido"
+                }
+                Spacer()
+                OfficinaSelect(label: "Resolución", options: [150, 200, 300, 400], selection: $dpi) {
+                    "\($0) DPI"
+                }
+            }.zIndex(1)
+            HStack(spacing: 16) {
+                field("Páginas · vacío para todas", hint: "1-3,5", text: $pages)
+                field("Idiomas por prioridad", hint: "es-ES, en-US", text: $languages)
+            }
+        }.zIndex(1)
+    }
+
+    private func field(_ label: String, hint: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).foregroundStyle(theme.muted)
+            TextField(hint, text: text).textFieldStyle(.plain).padding(10).recessed(theme)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private func execute() {
+        guard let source else { return }
+        let codes = languages.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let input = PDFOCRTool.Input(
+            inputPath: source.url.path, pages: pages,
+            languages: codes, recognitionLevel: level, dpi: dpi, outputTextPath: destination?.path,
+            overwrite: overwrite)
+        job.start { try await PDFOCRTool().run(input, context: $0) }
+    }
+
+    private func output(_ result: PDFOCRTool.Output) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("\(result.pageCount) pág. · \(result.characterCount) caracteres")
+                    .foregroundStyle(theme.muted).monospacedDigit()
+                Spacer()
+                if let path = result.outputTextPath { PDFRevealButton(path: path) }
+                CopyButton(text: result.fullText)
+            }
+            theme.line.frame(height: 1)
+            if result.fullText.isEmpty {
+                Text("No se ha detectado texto.").foregroundStyle(theme.muted)
+            } else {
+                Text(result.fullText).textSelection(.enabled)
+            }
+        }.padding(16).recessed(theme)
+    }
+}

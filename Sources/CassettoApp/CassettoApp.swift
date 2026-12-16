@@ -24,6 +24,11 @@ extension AnyCassettoTool {
         switch id {
         case "dev.json": "JSON Workbench"
         case "dev.jwt": "JWT Inspector"
+        case "pdf.info": "PDF Info"
+        case "pdf.merge": "Unir PDFs"
+        case "pdf.split": "Dividir PDF"
+        case "pdf.ocr": "OCR PDF"
+        case "pdf.export_images": "Exportar páginas"
         default: descriptor.name
         }
     }
@@ -226,6 +231,8 @@ private struct RootView: View {
             switch selected {
             case "dev.json": JSONWorkbenchView()
             case "dev.jwt": JWTInspectorView()
+            case "pdf.merge": PDFMergeView()
+            case "pdf.ocr": PDFOCRView()
             default: GenericToolView(tool: tool).id(selected)
             }
         }
