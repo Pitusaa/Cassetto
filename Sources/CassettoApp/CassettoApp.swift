@@ -1,10 +1,11 @@
 import CassettoCore
 import CassettoDevTools
+import CassettoPDFTools
 import SwiftUI
 
 @main
 struct CassettoApp: App {
-    private let registry = ToolRegistry(tools: DevToolsModule.allTools())
+    private let registry = ToolRegistry(tools: DevToolsModule.allTools() + PDFToolsModule.allTools())
     @AppStorage("appearance") private var finish = Finish.system
 
     var body: some Scene {
@@ -35,6 +36,11 @@ extension AnyCassettoTool {
         case "dev.timestamp": "clock"
         case "dev.uuid": "touchid"
         case "dev.base64": "chevron.left.forwardslash.chevron.right"
+        case "pdf.info": "doc.text.magnifyingglass"
+        case "pdf.merge": "doc.on.doc"
+        case "pdf.split": "scissors"
+        case "pdf.ocr": "text.viewfinder"
+        case "pdf.export_images": "photo.stack"
         default: descriptor.category.symbolName
         }
     }
