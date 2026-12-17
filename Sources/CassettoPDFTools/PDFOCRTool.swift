@@ -76,6 +76,12 @@ public struct PDFOCRTool: CassettoTool {
         summary: "Recognize text locally in selected PDF pages with Vision.", inputSchema: Input.schema)
 
     public func run(_ input: Input, context: ToolContext) async throws -> Output {
+        try await withTaskExecutorPreference(OCRExecutor.shared) {
+            try await recognize(input, context: context)
+        }
+    }
+
+    private func recognize(_ input: Input, context: ToolContext) async throws -> Output {
         try context.checkCancellation()
         let dpi = input.dpi ?? 200
         guard (72...400).contains(dpi) else { throw ToolError.invalidInput("DPI must be 72 through 400.") }
@@ -211,6 +217,18 @@ public struct PDFOCRTool: CassettoTool {
             }
         }
         return OCRLayout.merge(extra, into: found)
+    }
+}
+
+/// Keeps OCR off Swift's shared threads. Vision blocks its caller while it waits for work on those same
+/// threads, so on a Mac with few cores it could wait forever.
+private final class OCRExecutor: TaskExecutor {
+    static let shared = OCRExecutor()
+    private let queue = DispatchQueue(label: "dev.peretto.cassetto.ocr", qos: .userInitiated)
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
     }
 }
 
