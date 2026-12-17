@@ -115,7 +115,7 @@ struct JWTInspectorView: View {
     }
 
     private var segments: some View {
-        let compact = token.split(whereSeparator: \.isWhitespace).last ?? ""
+        let compact = JWTTool.normalizeToken(token)
         let parts = compact.split(separator: ".", omittingEmptySubsequences: false)
         return HStack(spacing: 0) {
             ForEach(Array(Part.allCases.enumerated()), id: \.element) { index, part in
@@ -162,8 +162,8 @@ struct JWTInspectorView: View {
 
     private func decoded(_ part: Part, _ output: JWTToolOutput) -> String {
         switch part {
-        case .header: (try? output.header.toJSONString(prettyPrinted: true)) ?? "—"
-        case .payload: (try? output.payload.toJSONString(prettyPrinted: true)) ?? "—"
+        case .header: output.headerText
+        case .payload: output.payloadText
         case .signature:
             output.signature.isEmpty ? language.pick("Unsigned", "Sin firma") : output.signature
         }

@@ -68,8 +68,13 @@ public struct HashTool: CassettoTool {
             try context.checkCancellation()
             update(Data(text.utf8))
         } else if let path = input.filePath {
-            guard FileManager.default.fileExists(atPath: path) else {
+            let path = NSString(string: path).expandingTildeInPath
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
                 throw ToolError.invalidInput("File does not exist.")
+            }
+            guard !isDirectory.boolValue else {
+                throw ToolError.invalidInput("Choose a file, not a folder.")
             }
             let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
             defer { try? handle.close() }

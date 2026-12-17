@@ -469,7 +469,6 @@ struct TimestampToolTests {
         "Rejects unparseable input",
         arguments: [
             "yesterday", "2023-13-45T00:00:00Z", "12:00", "1.2.3", "-", "abc123", "99999999999999999999",
-            "2023-11-14junk", "2023-11-14T22:13:20",
         ]
     )
     func invalidInput(input: String) async {

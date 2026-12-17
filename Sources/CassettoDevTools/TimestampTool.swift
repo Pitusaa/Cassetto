@@ -18,7 +18,7 @@ public struct TimestampToolInput: ToolInput {
             title: "Input",
             description:
                 "'now', Unix seconds, Unix milliseconds, ISO-8601 (with or without fractional seconds), "
-                + "or RFC 2822.",
+                + "or RFC 2822. ISO dates without an offset are read in the selected time zone.",
             kind: .string,
             isRequired: false,
             defaultValue: .string("now")
@@ -104,7 +104,7 @@ public struct TimestampTool: CassettoTool {
             milliseconds = try Self.milliseconds(from: reference)
         } else if let numeric = try Self.parseNumeric(raw) {
             (format, milliseconds) = numeric
-        } else if let date = Self.parseISO8601(raw) {
+        } else if let date = Self.parseISO8601(raw, timeZone: timeZone) {
             format = .iso8601
             milliseconds = try Self.milliseconds(from: date)
         } else if let date = Self.parseRFC2822(raw) {
@@ -195,22 +195,40 @@ public struct TimestampTool: CassettoTool {
         return (.unixSeconds, value * 1000)
     }
 
-    private static func parseISO8601(_ raw: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        for options: ISO8601DateFormatter.Options in [
-            [.withInternetDateTime],
-            [.withInternetDateTime, .withFractionalSeconds],
-        ] {
-            formatter.formatOptions = options
-            if let date = formatter.date(from: raw) {
-                return date
-            }
+    /// Returns `nil` for dates that do not exist, such as February 30, instead of moving them.
+    private static func parseISO8601(_ raw: String, timeZone: TimeZone) -> Date? {
+        let pattern =
+            /(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d+))?)? ?(Z|UTC|GMT|[+-]\d{2}(?::?\d{2})?)?)?/
+            .ignoresCase()
+        guard let match = raw.wholeMatch(of: pattern)?.output,
+            let year = Int(match.1), let month = Int(match.2), let day = Int(match.3)
+        else { return nil }
+        let hour = match.4.flatMap { Int($0) } ?? 0
+        let minute = match.5.flatMap { Int($0) } ?? 0
+        let second = match.6.flatMap { Int($0) } ?? 0
+        guard hour < 24, minute < 60, second < 60 else { return nil }
+
+        var zone = timeZone
+        if let offset = match.8 {
+            let digits = offset.filter(\.isNumber)
+            let hours = Int(digits.prefix(2)) ?? 0
+            let minutes = Int(digits.dropFirst(2)) ?? 0
+            guard hours <= 18, minutes < 60,
+                let fixed = TimeZone(
+                    secondsFromGMT: (offset.hasPrefix("-") ? -1 : 1) * (hours * 3600 + minutes * 60))
+            else { return nil }
+            zone = fixed
         }
-        // `.withFullDate` alone ignores trailing content, so only use it for an exact YYYY-MM-DD.
-        guard raw.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil else { return nil }
-        formatter.formatOptions = [.withFullDate]
-        return formatter.date(from: raw)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let components = DateComponents(
+            year: year, month: month, day: day, hour: hour, minute: minute, second: second)
+        guard let date = calendar.date(from: components) else { return nil }
+        let actual = calendar.dateComponents([.year, .month, .day], from: date)
+        guard actual.year == year, actual.month == month, actual.day == day else { return nil }
+        let fraction = (match.7 ?? "").prefix(3).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return date.addingTimeInterval(Double(Int(fraction) ?? 0) / 1000)
     }
 
     private static func parseRFC2822(_ raw: String) -> Date? {
@@ -218,15 +236,16 @@ public struct TimestampTool: CassettoTool {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.isLenient = false
+        // "yy" reads four-digit years as written and two-digit years as 1950-2049.
         let formats = [
-            "EEE, d MMM yyyy HH:mm:ss Z",
-            "EEE, d MMM yyyy HH:mm:ss zzz",
-            "d MMM yyyy HH:mm:ss Z",
-            "d MMM yyyy HH:mm:ss zzz",
-            "EEE, d MMM yyyy HH:mm Z",
-            "EEE, d MMM yyyy HH:mm zzz",
-            "d MMM yyyy HH:mm Z",
-            "d MMM yyyy HH:mm zzz",
+            "EEE, d MMM yy HH:mm:ss Z",
+            "EEE, d MMM yy HH:mm:ss zzz",
+            "d MMM yy HH:mm:ss Z",
+            "d MMM yy HH:mm:ss zzz",
+            "EEE, d MMM yy HH:mm Z",
+            "EEE, d MMM yy HH:mm zzz",
+            "d MMM yy HH:mm Z",
+            "d MMM yy HH:mm zzz",
         ]
         // Collapse runs of whitespace, which RFC 2822 permits as folding white space.
         let normalized = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")

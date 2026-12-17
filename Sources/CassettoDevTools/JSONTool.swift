@@ -178,7 +178,7 @@ public struct JSONTool: CassettoTool {
 
     private static let workerStackSize = 16 << 20  // 16 MiB, a multiple of 4 KiB.
 
-    private static func onLargeStack<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
+    static func onLargeStack<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
             let thread = Thread { continuation.resume(returning: body()) }
             thread.stackSize = workerStackSize
@@ -286,11 +286,23 @@ struct JSONDocumentParser {
 
     private func describeCurrent() -> String {
         guard index < bytes.count else { return "end of input" }
-        let byte = bytes[index]
-        if byte >= 0x20 && byte < 0x7F {
-            return "'\(Character(Unicode.Scalar(byte)))'"
+        return Self.describe(scalar(at: index))
+    }
+
+    private func scalar(at position: Int) -> Unicode.Scalar {
+        String(decoding: bytes[position..<min(position + 4, bytes.count)], as: UTF8.self)
+            .unicodeScalars.first ?? "\u{FFFD}"
+    }
+
+    private static func describe(_ scalar: Unicode.Scalar) -> String {
+        switch scalar {
+        case "\u{201C}", "\u{201D}", "\u{2018}", "\u{2019}":
+            return "the curly quote '\(scalar)' (use straight quotes)"
+        default:
+            let visible = !scalar.properties.isWhitespace && scalar.properties.generalCategory != .control
+            return visible || scalar == " "
+                ? "'\(scalar)'" : String(format: "the invisible character U+%04X", scalar.value)
         }
-        return String(format: "byte 0x%02X", byte)
     }
 
     private mutating func skipWhitespace() {
@@ -544,7 +556,7 @@ struct JSONDocumentParser {
             }
             buffer.append(contentsOf: Array(String(Character(scalar)).utf8))
         default:
-            throw error("Invalid escape sequence '\\\(Character(Unicode.Scalar(byte)))'.", at: escapeStart)
+            throw error("Invalid escape sequence '\\\(scalar(at: index - 1))'.", at: escapeStart)
         }
     }
 

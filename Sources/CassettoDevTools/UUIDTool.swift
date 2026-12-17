@@ -64,6 +64,8 @@ public struct UUIDTool: CassettoTool {
             }
             uuids.append(input.uppercase == true ? value.uppercased() : value.lowercased())
         }
+        // Version 7 promises creation order, but one batch usually shares the same millisecond.
+        if version == "v7" { uuids.sort() }
         return Output(uuids: uuids, version: version, count: count)
     }
 }

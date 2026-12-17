@@ -25,6 +25,9 @@ public struct JWTToolInput: ToolInput {
 public struct JWTToolOutput: ToolOutput, Equatable {
     public let header: JSONValue
     public let payload: JSONValue
+    /// The header and payload as written in the token: same field order, and long numbers kept exact.
+    public let headerText: String
+    public let payloadText: String
     public let signature: String
     public let algorithm: String?
     public let type: String?
@@ -136,6 +139,8 @@ public struct JWTTool: CassettoTool {
         return JWTToolOutput(
             header: header,
             payload: payload,
+            headerText: await Self.formatted(segments[0]),
+            payloadText: await Self.formatted(segments[1]),
             signature: signature,
             algorithm: headerFields["alg"]?.stringValue,
             type: headerFields["typ"]?.stringValue,
@@ -157,14 +162,31 @@ public struct JWTTool: CassettoTool {
 
     // MARK: Helpers
 
-    static func normalizeToken(_ raw: String) -> String {
-        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    public static func normalizeToken(_ raw: String) -> String {
+        var token = raw.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: "\"'")))
+        let field = "authorization:"
+        if token.lowercased().hasPrefix(field) {
+            token = token.dropFirst(field.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         let scheme = "bearer"
-        guard token.lowercased().hasPrefix(scheme) else { return token }
+        guard token.lowercased().hasPrefix(scheme) else { return joined(token) }
         let rest = token.dropFirst(scheme.count)
         // Only strip the scheme when it is a separate word ("Bearer <token>" or a bare "Bearer").
-        guard rest.isEmpty || rest.first?.isWhitespace == true else { return token }
-        return rest.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard rest.isEmpty || rest.first?.isWhitespace == true else { return joined(token) }
+        return joined(rest)
+    }
+
+    /// Terminals and emails often break long tokens into several lines.
+    private static func joined(_ token: some StringProtocol) -> String {
+        String(token.filter { !$0.isWhitespace })
+    }
+
+    private static func formatted(_ segment: String) async -> String {
+        let text = base64URLDecode(segment).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        return await JSONTool.onLargeStack {
+            guard let node = try? JSONDocumentParser.parse(text) else { return text }
+            return JSONNodeSerializer.serialize(node, indent: 2, sortKeys: false)
+        }
     }
 
     static func base64URLDecode(_ segment: String) -> Data? {
@@ -209,6 +231,12 @@ public struct JWTTool: CassettoTool {
         guard let value, value != .null else { return nil }
         guard let seconds = value.doubleValue, seconds.isFinite else {
             throw ToolError.invalidInput("Claim '\(claim)' must be a NumericDate (seconds since epoch).")
+        }
+        // Also keeps the conversion to `Int64` safe.
+        let supported = Double(TimestampTool.minimumUnixSeconds)...Double(TimestampTool.maximumUnixSeconds)
+        guard supported.contains(seconds) else {
+            let hint = supported.contains(seconds / 1000) ? " It looks like milliseconds." : ""
+            throw ToolError.invalidInput("Claim '\(claim)' is not a valid date in seconds.\(hint)")
         }
         return Date(timeIntervalSince1970: seconds)
     }

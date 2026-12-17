@@ -51,14 +51,13 @@ public struct Base64Tool: CassettoTool {
             if input.omitPadding == true { result = result.replacingOccurrences(of: "=", with: "") }
             return Output(result: result)
         case "decode":
-            var encoded = input.input
-            if input.urlSafe == true {
-                guard !encoded.contains("+"), !encoded.contains("/") else {
-                    throw ToolError.invalidInput("Invalid Base64URL alphabet.")
-                }
-                encoded = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(
-                    of: "_", with: "/")
+            // Copied Base64 often has line breaks, and either alphabet is unambiguous when decoding.
+            var encoded = input.input.filter { !$0.isWhitespace }
+            if input.urlSafe == true, encoded.contains("+") || encoded.contains("/") {
+                throw ToolError.invalidInput("Invalid Base64URL alphabet.")
             }
+            encoded = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(
+                of: "_", with: "/")
             let unpadded = encoded.trimmingCharacters(in: CharacterSet(charactersIn: "="))
             let padding = encoded.count - unpadded.count
             guard !unpadded.contains("="), !encoded.hasPrefix("="), padding <= 2,
@@ -66,9 +65,11 @@ public struct Base64Tool: CassettoTool {
                 padding == 0 || (encoded.utf8.count % 4 == 0 && padding == (4 - unpadded.utf8.count % 4) % 4)
             else { throw ToolError.invalidInput("Invalid Base64 padding.") }
             encoded = unpadded + String(repeating: "=", count: (4 - unpadded.utf8.count % 4) % 4)
-            guard let data = Data(base64Encoded: encoded), let result = String(data: data, encoding: .utf8)
-            else {
-                throw ToolError.invalidInput("Invalid Base64 or UTF-8 data.")
+            guard let data = Data(base64Encoded: encoded) else {
+                throw ToolError.invalidInput("The input contains characters that are not Base64.")
+            }
+            guard let result = String(data: data, encoding: .utf8) else {
+                throw ToolError.invalidInput("The Base64 is valid, but it does not contain UTF-8 text.")
             }
             return Output(result: result)
         default:
