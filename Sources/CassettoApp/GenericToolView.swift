@@ -353,7 +353,7 @@ struct GenericToolView: View {
                 let arguments = try buildArguments()
                 executionResult = try await tool.execute(arguments: arguments)
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = AppCopy.errorMessage(error, in: language)
             }
         }
     }

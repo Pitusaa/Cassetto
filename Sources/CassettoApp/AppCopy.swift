@@ -399,6 +399,17 @@ enum AppCopy {
             }
             return String(number)
         case .string(let text):
+            if key == "relativeToNow" { return translated(text, in: language) }
+            if key == "inputFormat" {
+                switch text {
+                case "now": return language.pick("Current time", "Hora actual")
+                case "unixSeconds": return language.pick("Unix seconds", "Segundos Unix")
+                case "unixMilliseconds": return language.pick("Unix milliseconds", "Milisegundos Unix")
+                case "iso8601": return "ISO 8601"
+                case "rfc2822": return "RFC 2822"
+                default: return text
+                }
+            }
             return text
         case .array(let items):
             return items.compactMap(\.stringValue).joined(separator: "\n")

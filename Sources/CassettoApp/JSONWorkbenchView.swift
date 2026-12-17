@@ -102,7 +102,7 @@ struct JSONWorkbenchView: View {
                                     )
                                 )
                                 .font(.headline)
-                                Text(result.errorMessage ?? "")
+                                Text(AppCopy.translated(result.errorMessage ?? "", in: language))
                             }.foregroundStyle(theme.error).textSelection(.enabled).padding(18)
                         } else if let failure {
                             Text(failure).foregroundStyle(theme.error).padding(18)
@@ -168,7 +168,7 @@ struct JSONWorkbenchView: View {
                     result = output
                 }
             } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
+                if !Task.isCancelled { failure = AppCopy.errorMessage(error, in: language) }
             }
         }
     }

@@ -93,7 +93,7 @@ struct JWTInspectorView: View {
                     try await Task.sleep(for: .seconds(min(30, boundary ?? 30)))
                 }
             } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
+                if !Task.isCancelled { failure = AppCopy.errorMessage(error, in: language) }
             }
         }
     }

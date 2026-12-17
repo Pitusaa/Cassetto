@@ -15,7 +15,7 @@ struct PDFSource: Identifiable, Equatable, Sendable {
             try Task.checkCancellation()
             guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url),
                 !pdf.isLocked, pdf.pageCount > 0
-            else { throw ToolError.invalidInput("No se puede leer \(url.lastPathComponent).") }
+            else { throw ToolError.invalidInput("Cannot open PDF: \(url.lastPathComponent)") }
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             return PDFSource(url: url, pages: pdf.pageCount, size: size)
         }
@@ -91,7 +91,7 @@ struct PDFSourcePicker: View {
                 var urls: [URL] = []
                 for drop in drops {
                     guard let url = await drop.first(where: { @Sendable _ in true }) else {
-                        throw ToolError.invalidInput("No se pudo leer el archivo.")
+                        throw ToolError.invalidInput("File does not exist.")
                     }
                     urls.append(url)
                 }
@@ -106,7 +106,9 @@ struct PDFSourcePicker: View {
         error = nil
         Task {
             defer { loading = false }
-            do { receive(try await PDFSource.read(urls())) } catch { self.error = error.localizedDescription }
+            do { receive(try await PDFSource.read(urls())) } catch {
+                self.error = AppCopy.errorMessage(error, in: language)
+            }
         }
     }
 }
@@ -189,7 +191,11 @@ final class PDFJob<Output: ToolOutput> {
         task = Task {
             defer { task = nil }
             do { output = try await operation(context) } catch ToolError.cancelled { reset() } catch {
-                self.error = error.localizedDescription
+                if case ToolError.invalidInput(let message) = error {
+                    self.error = message
+                } else {
+                    self.error = error.localizedDescription
+                }
             }
         }
     }
@@ -215,7 +221,8 @@ struct PDFRunBar<Output: ToolOutput>: View {
         } else {
             Button(title, action: execute).buttonStyle(OfficinaButton(primary: true)).disabled(!ready)
             if let error = job.error {
-                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(theme.error)
+                Label(AppCopy.translated(error, in: language), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(theme.error)
                     .textSelection(.enabled)
             }
         }
