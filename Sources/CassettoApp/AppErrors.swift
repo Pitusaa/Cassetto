@@ -65,13 +65,13 @@ extension AppCopy {
         (#"Trailing comma before '(.)' is not allowed\."#, "Sobra la coma antes de «$1»."),
         (
             #"Expected a double-quoted property name but found (.+)\."#,
-            "Falta el nombre de una propiedad entre comillas dobles; hay $1."
+            "Falta el nombre de una propiedad entre comillas dobles; se encontró $1."
         ),
         (
             #"Expected ':' after property name but found (.+)\."#,
-            "Faltan los dos puntos tras el nombre; hay $1."
+            "Faltan los dos puntos tras el nombre; se encontró $1."
         ),
-        (#"Expected (',' or '.') but found (.+)\."#, "Falta $1; hay $2."),
+        (#"Expected (',' or '.') but found (.+)\."#, "Falta $1; se encontró $2."),
         (#"Invalid number; expected .+"#, "Número no válido o incompleto."),
         (#"Leading zeros are not allowed in numbers\."#, "Los números no pueden empezar por cero."),
         (#"Unterminated string\."#, "Falta la comilla de cierre del texto."),
@@ -145,7 +145,7 @@ extension AppCopy {
             #"Invalid page range '(.*)'\. Use pages 1 through (\d+)\."#,
             "Rango de páginas no válido: «$1». El documento tiene $2 páginas."
         ),
-        (#"Invalid page range: (.*)"#, "Rango de páginas no válido: «$1»."),
+        (#"Enter the pages you want, .*"#, "Indica qué páginas quieres; por ejemplo, 1-2, 4."),
         (#"Invalid output prefix\."#, "El nombre base no es válido."),
         (#"DPI must be 72 through 400\."#, "La calidad debe estar entre 72 y 400 DPI."),
         (

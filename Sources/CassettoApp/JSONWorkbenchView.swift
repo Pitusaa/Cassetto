@@ -128,11 +128,11 @@ struct JSONWorkbenchView: View {
                     Text(status)
                 }.foregroundStyle(statusColor)
                 Text("\(request.source.utf8.count) bytes")
+                let lines = request.source.count(where: \.isNewline) + 1
                 Text(
-                    language.pick(
-                        "\(request.source.count(where: \.isNewline) + 1) lines",
-                        "\(request.source.count(where: \.isNewline) + 1) líneas"
-                    )
+                    lines == 1
+                        ? language.pick("1 line", "1 línea")
+                        : language.pick("\(lines) lines", "\(lines) líneas")
                 )
                 Spacer()
                 Text(language.pick("Processed on this Mac", "Procesado en este Mac"))

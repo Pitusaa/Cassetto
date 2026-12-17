@@ -11,6 +11,9 @@ func openPDF(_ path: String, unlocked: Bool = false) throws -> PDFDocument {
 }
 
 func pageRanges(_ text: String, count: Int) throws -> [[Int]] {
+    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        throw ToolError.invalidInput("Enter the pages you want, for example 1-2, 4.")
+    }
     let parts = text.split(separator: ",", omittingEmptySubsequences: false)
     return try parts.map { part in
         let bounds = part.trimmingCharacters(in: .whitespacesAndNewlines).split(
@@ -22,7 +25,7 @@ func pageRanges(_ text: String, count: Int) throws -> [[Int]] {
         }
         guard (1...2).contains(bounds.count), let start = parse(bounds[0]), let end = parse(bounds.last!),
             start >= 1, start <= end, end <= count
-        else { throw ToolError.invalidInput("Invalid page range: \(part)") }
+        else { throw ToolError.invalidInput("Invalid page range '\(part)'. Use pages 1 through \(count).") }
         return Array(start...end)
     }
 }

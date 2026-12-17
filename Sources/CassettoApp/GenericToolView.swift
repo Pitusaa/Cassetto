@@ -208,10 +208,12 @@ struct GenericToolView: View {
                 if !outputPaths.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(
-                            language.pick(
-                                "\(outputPaths.count) file(s) saved",
-                                "\(outputPaths.count) archivo(s) guardados"
-                            )
+                            outputPaths.count == 1
+                                ? language.pick("1 file saved", "1 archivo guardado")
+                                : language.pick(
+                                    "\(outputPaths.count) files saved",
+                                    "\(outputPaths.count) archivos guardados"
+                                )
                         )
                         .foregroundStyle(theme.muted)
                         ForEach(outputPaths, id: \.self) { path in

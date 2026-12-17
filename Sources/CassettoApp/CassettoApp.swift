@@ -94,6 +94,7 @@ private struct RootView: View {
                 Image(systemName: "sidebar.left")
             }
             .keyboardShortcut("b")
+            .accessibilityLabel(language.pick("Show or hide tools list", "Mostrar u ocultar herramientas"))
             .help(language.pick("Show or hide tools list (⌘B)", "Mostrar u ocultar herramientas (⌘B)"))
             Spacer()
             Button {
@@ -217,7 +218,10 @@ private struct RootView: View {
             } label: {
                 Image(systemName: pinned ? "star.fill" : "star").font(.caption)
                     .foregroundStyle(pinned ? theme.accent : theme.etch)
-            }.help(
+            }
+            .accessibilityLabel(language.pick("Favorite", "Favorito"))
+            .accessibilityAddTraits(pinned ? .isSelected : [])
+            .help(
                 pinned
                     ? language.pick("Remove from favorites", "Quitar de favoritos")
                     : language.pick("Add to favorites", "Añadir a favoritos")

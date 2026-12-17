@@ -130,7 +130,8 @@ struct PDFDestination: View {
                 if let url { panel.directoryURL = url.deletingLastPathComponent() }
                 if panel.runModal() == .OK, let chosen = panel.url {
                     url = chosen
-                    overwrite = false
+                    // The save panel already asked before accepting an existing file.
+                    overwrite = FileManager.default.fileExists(atPath: chosen.path)
                 }
             } label: {
                 Label(
