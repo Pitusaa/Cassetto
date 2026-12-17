@@ -21,7 +21,9 @@ struct SettingsView: View {
     }
 
     @State private var activeTab: SectionTab = .general
-    private let snippet = Result { try MCPClientConfig.snippet() }
+    @State private var command = TerminalCommand.current()
+    @State private var commandError: String?
+    @State private var installing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -68,7 +70,7 @@ struct SettingsView: View {
         }
         .foregroundStyle(theme.ink)
         .padding(24)
-        .frame(width: 540, height: 420)
+        .frame(width: 540, height: 500)
         .background(theme.canvas)
         .environment(\.appLanguage, language)
     }
@@ -97,6 +99,62 @@ struct SettingsView: View {
                 Segments(options: AppLanguage.allCases, selection: $language) { $0.displayName }
                     .font(OfficinaTheme.caption)
             }
+
+            settingRow(
+                title: language.pick("Terminal command", "Comando de Terminal"),
+                description: commandDescription
+            ) {
+                if command == .available {
+                    Button(language.pick("Install…", "Instalar…"), action: installCommand)
+                        .buttonStyle(OfficinaButton())
+                        .disabled(installing)
+                }
+            }
+        }
+    }
+
+    private var commandDescription: String {
+        if let commandError { return commandError }
+        return switch command {
+        case .installed(let path):
+            language.pick("Installed at \(path).", "Instalado en \(path).")
+        case .available:
+            language.pick(
+                "Use Cassetto from Terminal by typing “cassetto”. Your Mac may ask for an administrator password.",
+                "Usa Cassetto desde Terminal escribiendo «cassetto». Es posible que tu Mac pida una contraseña de administrador."
+            )
+        case .moveFirst:
+            language.pick(
+                "Move Cassetto to the Applications folder and open it again to install the command.",
+                "Mueve Cassetto a la carpeta Aplicaciones y vuelve a abrirla para instalar el comando."
+            )
+        case .unavailable:
+            language.pick(
+                "Not included in this copy of Cassetto.",
+                "No está incluido en esta copia de Cassetto."
+            )
+        }
+    }
+
+    private func installCommand() {
+        installing = true
+        commandError = nil
+        Task {
+            defer { installing = false }
+            do {
+                try await TerminalCommand.install()
+            } catch TerminalCommand.InstallError.occupied {
+                commandError = language.pick(
+                    "Another “cassetto” already exists in /usr/local/bin. Remove it and try again.",
+                    "Ya existe otro «cassetto» en /usr/local/bin. Quítalo e inténtalo de nuevo."
+                )
+            } catch {
+                commandError = language.pick(
+                    "The command was not installed. Please try again.",
+                    "No se ha instalado el comando. Inténtalo de nuevo."
+                )
+            }
+            command = TerminalCommand.current()
         }
     }
 
@@ -110,7 +168,7 @@ struct SettingsView: View {
             )
             .foregroundStyle(theme.muted)
 
-            switch snippet {
+            switch Result(catching: { try MCPClientConfig.snippet(executablePath: TerminalCommand.path) }) {
             case .success(let json):
                 ScrollView {
                     Text(json)

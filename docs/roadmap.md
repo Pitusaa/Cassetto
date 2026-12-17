@@ -29,9 +29,11 @@
 - [x] SwiftUI drag & drop, reorderable file list, and cancellable progress UI (Officina v4)
 
 ### Release `v0.1.0`
-- [ ] Release workflow on `v*` tags (`Cassetto.app` + `cassetto` binary + SHA-256 checksums)
-- [ ] CLI symlink install helper in `CassettoApp`
-- [ ] Initial Homebrew Cask / Formula
+- [x] Release workflow on `v*` tags, as a draft release (`Cassetto.app` + `cassetto` binary + SHA-256 checksums)
+- [x] CLI symlink install helper in `CassettoApp`
+- [x] Initial Homebrew Formula (builds from source; stable `url` added after the first tag)
+- [ ] Publish the `v0.1.0` tag and release
+- [ ] Developer ID signing and notarization (needs an Apple Developer Program certificate)
 
 ---
 

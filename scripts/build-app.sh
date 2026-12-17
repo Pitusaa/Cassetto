@@ -5,15 +5,18 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="Cassetto.app"
 APP_BUNDLE="$DIST_DIR/$APP_NAME"
-VERSION="${CASSETTO_VERSION:-0.1.0}"
+VERSION="$(sed -n 's/.*static let version = "\(.*\)"/\1/p' "$ROOT_DIR/Sources/CassettoCore/CassettoVersion.swift")"
+# Extra `swift build` options, e.g. "--arch arm64 --arch x86_64" for a universal build.
+read -r -a BUILD_FLAGS <<< "${CASSETTO_BUILD_FLAGS:-}"
+BUILD=(swift build -c release ${BUILD_FLAGS[@]+"${BUILD_FLAGS[@]}"})
 
 cd "$ROOT_DIR"
 
 echo "Building CassettoApp and cassetto (release)..."
-swift build -c release --product CassettoApp
-swift build -c release --product cassetto
+"${BUILD[@]}" --product CassettoApp
+"${BUILD[@]}" --product cassetto
 
-BIN_DIR="$(swift build -c release --show-bin-path)"
+BIN_DIR="$("${BUILD[@]}" --show-bin-path)"
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
@@ -42,7 +45,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundleShortVersionString</key>
     <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>
