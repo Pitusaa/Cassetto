@@ -14,6 +14,7 @@ With [Homebrew](https://brew.sh), which builds Cassetto on your Mac (needs Xcode
 
 ```bash
 brew tap pitusaa/cassetto https://github.com/Pitusaa/Cassetto
+brew trust pitusaa/cassetto
 brew install --HEAD pitusaa/cassetto/cassetto
 ```
 
