@@ -22,7 +22,10 @@ enum PDFAssembly {
                 part.document.page(at: index)?.annotations.contains { $0.type == "Widget" } ?? false
             }
         }
-        let bookmarks = parts.map { Bookmark.children(of: $0.document.outlineRoot, in: $0.document) }
+        var bookmarkBudget = 50_000
+        let bookmarks = try parts.map {
+            try Bookmark.children(of: $0.document.outlineRoot, in: $0.document, budget: &bookmarkBudget)
+        }
         let links = parts.map { InternalLink.all(in: $0) }
         let attributes = parts.first?.document.documentAttributes
 
@@ -108,18 +111,26 @@ enum PDFAssembly {
         let url: URL?
         let children: [Bookmark]
 
-        static func children(of outline: PDFOutline?, in document: PDFDocument, depth: Int = 0) -> [Bookmark]
-        {
-            // Untrusted files can nest or loop without limit.
+        /// Untrusted files can nest or loop without limit, so both depth and total count are bounded.
+        static func children(
+            of outline: PDFOutline?, in document: PDFDocument, depth: Int = 0, budget: inout Int
+        ) throws -> [Bookmark] {
             guard let outline, depth < 64 else { return [] }
-            return (0..<outline.numberOfChildren).compactMap { outline.child(at: $0) }.map { child in
+            var bookmarks: [Bookmark] = []
+            for index in 0..<outline.numberOfChildren {
+                budget -= 1
+                guard budget >= 0 else { throw ToolError.invalidInput("The PDF has too many bookmarks.") }
+                if budget.isMultiple(of: 256), Task.isCancelled { throw ToolError.cancelled }
+                guard let child = outline.child(at: index) else { continue }
                 let goTo = (child.action as? PDFActionGoTo)?.destination
-                return Bookmark(
-                    label: child.label, isOpen: child.isOpen,
-                    target: Target(child.destination ?? goTo, in: document),
-                    url: (child.action as? PDFActionURL)?.url,
-                    children: children(of: child, in: document, depth: depth + 1))
+                bookmarks.append(
+                    Bookmark(
+                        label: child.label, isOpen: child.isOpen,
+                        target: Target(child.destination ?? goTo, in: document),
+                        url: (child.action as? PDFActionURL)?.url,
+                        children: try children(of: child, in: document, depth: depth + 1, budget: &budget)))
             }
+            return bookmarks
         }
 
         /// Returns nil when neither the bookmark nor its children point to a kept page.

@@ -73,6 +73,11 @@ struct PDFContentFidelityTests {
                     + "\(next) \(previous) >>",
             ]
         }
+        return try write(objects)
+    }
+
+    /// Saves numbered objects as a PDF. The first is the catalog and the fourth the document info.
+    private func write(_ objects: [String]) throws -> URL {
         var file = "%PDF-1.4\n"
         var offsets = ""
         for (index, object) in objects.enumerated() {
@@ -244,6 +249,37 @@ struct PDFContentFidelityTests {
             else { return nil }
             return CGPDFStringCopyTextString(value) as String?
         }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func sharedBookmarksCannotMultiplyForever() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var objects = [
+            "<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R >>",
+            "<< /Type /Pages /Kids [5 0 R] /Count 1 >>",
+            "<< /Type /Outlines /First 6 0 R /Last 7 0 R /Count 2 >>",
+            "<< /Title (Shared) >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] >>",
+        ]
+        // Both bookmarks of each level share the same children, so 40 levels describe 2^40 entries.
+        for level in 0..<40 {
+            let first = 6 + level * 2
+            let children = level < 39 ? "/First \(first + 2) 0 R /Last \(first + 3) 0 R /Count 2" : ""
+            objects += [
+                "<< /Title (A) /Parent 3 0 R \(children) /Next \(first + 1) 0 R /Dest [5 0 R /Fit] >>",
+                "<< /Title (B) /Parent 3 0 R \(children) /Prev \(first) 0 R /Dest [5 0 R /Fit] >>",
+            ]
+        }
+        let source = try write(objects)
+        let output = folder.appendingPathComponent("merged.pdf")
+        do {
+            _ = try await PDFMergeTool().run(
+                .init(inputPaths: [source.path, source.path], outputPath: output.path), context: ToolContext()
+            )
+            Issue.record("Expected the oversized outline to be rejected")
+        } catch ToolError.invalidInput(let message) {
+            #expect(message.contains("too many bookmarks"))
+        }
+        #expect(!FileManager.default.fileExists(atPath: output.path))
     }
 
     @Test func restrictedFilesOpenWithoutPassword() async throws {
