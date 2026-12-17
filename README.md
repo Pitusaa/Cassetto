@@ -15,7 +15,7 @@ With [Homebrew](https://brew.sh), which builds Cassetto on your Mac (needs Xcode
 ```bash
 brew tap pitusaa/cassetto https://github.com/Pitusaa/Cassetto
 brew trust pitusaa/cassetto
-brew install --HEAD pitusaa/cassetto/cassetto
+brew install pitusaa/cassetto/cassetto
 ```
 
 Or download `Cassetto.app` from [Releases](https://github.com/Pitusaa/Cassetto/releases) and move it to Applications. Downloads are not notarized by Apple yet, so macOS blocks the first launch: open **System Settings → Privacy & Security** and choose **Open Anyway**.

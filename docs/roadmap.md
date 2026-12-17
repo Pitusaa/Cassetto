@@ -31,8 +31,8 @@
 ### Release `v0.1.0`
 - [x] Release workflow on `v*` tags, as a draft release (`Cassetto.app` + `cassetto` binary + SHA-256 checksums)
 - [x] CLI symlink install helper in `CassettoApp`
-- [x] Initial Homebrew Formula (builds from source; stable `url` added after the first tag)
-- [ ] Publish the `v0.1.0` tag and release
+- [x] Initial Homebrew Formula (builds from source)
+- [x] Publish the `v0.1.0` tag and release
 - [ ] Developer ID signing and notarization (needs an Apple Developer Program certificate)
 
 ---

@@ -11,14 +11,14 @@
 
    The `Release` workflow tests, builds a universal app, and creates a **draft** GitHub release with `Cassetto.app`, the `cassetto` binary, and `SHA256SUMS`.
 4. Review the draft and publish it.
-5. Add the stable version to `Formula/cassetto.rb`, above `license`, and merge it:
+5. Update the version in `Formula/cassetto.rb` and merge it:
 
    ```ruby
    url "https://github.com/Pitusaa/Cassetto/archive/refs/tags/v0.1.0.tar.gz"
    sha256 "<output of: curl -fsSL URL | shasum -a 256>"
    ```
 
-   Until then, Homebrew can only install the latest `main` with `--HEAD`.
+   Until then, Homebrew keeps installing the previous version.
 
 ## Signing
 
