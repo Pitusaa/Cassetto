@@ -76,9 +76,24 @@ public struct PDFOCRTool: CassettoTool {
         summary: "Recognize text locally in selected PDF pages with Vision.", inputSchema: Input.schema)
 
     public func run(_ input: Input, context: ToolContext) async throws -> Output {
-        try await withTaskExecutorPreference(OCRExecutor.shared) {
-            try await recognize(input, context: context)
+        let (results, continuation) = AsyncStream.makeStream(of: Result<Output, any Error>.self)
+        let work = Task(executorPreference: OCRExecutor.shared) {
+            do {
+                continuation.yield(.success(try await recognize(input, context: context)))
+            } catch {
+                continuation.yield(.failure(error))
+            }
+            continuation.finish()
         }
+        // Vision cannot be interrupted while macOS prepares it, which can take a minute on first use.
+        // The stream ends as soon as the caller cancels; the work stops by itself at its next check.
+        let result = await withTaskCancellationHandler {
+            await results.first { _ in true }
+        } onCancel: {
+            work.cancel()
+        }
+        guard let result else { throw ToolError.cancelled }
+        return try result.get()
     }
 
     private func recognize(_ input: Input, context: ToolContext) async throws -> Output {
