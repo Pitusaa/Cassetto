@@ -28,16 +28,27 @@ struct OCRLine {
 
 /// Turns unordered geometry into text that keeps reading order and table rows.
 enum OCRLayout {
-    /// Adds lines missed by the first pass without disturbing the order of those already found.
+    /// Adds lines missed or cut off by the first pass without disturbing the order of those already found.
     static func merge(_ extra: [OCRLine], into found: [OCRLine]) -> [OCRLine] {
         var lines = found
         for line in extra.sorted(by: { $0.box.maxY > $1.box.maxY }) {
-            let isKnown = lines.contains { known in
-                let shared = known.box.intersection(line.box)
-                let smaller = min(known.box.width * known.box.height, line.box.width * line.box.height)
+            let known = lines.indices.filter { index in
+                let box = lines[index].box
+                let shared = box.intersection(line.box)
+                let smaller = min(box.width * box.height, line.box.width * line.box.height)
                 return !shared.isNull && shared.width * shared.height > smaller * 0.3
             }
-            if isKnown { continue }
+            if let index = known.first {
+                // On a whole page Vision can cut off part of a line and misread it ("510" for "310").
+                // The strip sees more detail, so trust it when its box is clearly taller.
+                let box = lines[index].box
+                if known.count == 1, box.height < line.box.height * 0.75,
+                    box.intersection(line.box).width > box.width * 0.8
+                {
+                    lines[index] = line
+                }
+                continue
+            }
             // Follow the last line above in the same column, then skip columns further left.
             var position =
                 lines.lastIndex {
