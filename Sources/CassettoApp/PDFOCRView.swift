@@ -41,6 +41,7 @@ struct PDFOCRView: View {
                     ready: !loading && source != nil,
                     execute: execute
                 )
+                if job.running, job.progress == 0 { PDFOCRPreparationNotice() }
                 if let result = job.output {
                     output(result)
                 }
@@ -130,5 +131,31 @@ struct PDFOCRView: View {
                 Text(result.fullText).textSelection(.enabled)
             }
         }.padding(16).recessed(theme)
+    }
+}
+
+/// Explains a long wait before the first page: macOS prepares text recognition on first use.
+private struct PDFOCRPreparationNotice: View {
+    @Environment(\.officina) private var theme
+    @Environment(\.appLanguage) private var language
+    @State private var visible = false
+
+    var body: some View {
+        VStack {
+            if visible {
+                Text(
+                    language.pick(
+                        "Still working. The first time, your Mac may need about a minute to get text recognition ready. After that, it is much faster.",
+                        "Sigue en marcha. La primera vez, tu Mac puede tardar cerca de un minuto en preparar el reconocimiento de texto. Después irá mucho más rápido."
+                    )
+                )
+                .foregroundStyle(theme.muted)
+            }
+        }
+        .task {
+            // Most runs finish a page sooner, so the message would only flash.
+            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            visible = true
+        }
     }
 }
