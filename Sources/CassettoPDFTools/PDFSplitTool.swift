@@ -105,15 +105,16 @@ public struct PDFSplitTool: CassettoTool {
         try prepareOutputs(urls, directory: input.outputDirectory, overwrite: input.overwrite ?? false)
         for (index, group) in groups.enumerated() {
             try context.checkCancellation()
-            let result = PDFDocument()
-            for (position, pageNumber) in group.enumerated() {
-                guard let page = doc.page(at: pageNumber - 1)?.copy() as? PDFPage else {
-                    throw ToolError.executionFailed("Cannot copy page \(pageNumber).")
+            try autoreleasepool {
+                // Assembly edits forms in place, so every output starts from a fresh document.
+                let source = try openPDF(input.inputPath, unlocked: true)
+                let result = try PDFAssembly.assembled([.init(document: source, pages: group.map { $0 - 1 })])
+                {
+                    _ in try context.checkCancellation()
                 }
-                result.insert(page, at: position)
-            }
-            guard result.write(to: urls[index]) else {
-                throw ToolError.executionFailed("Cannot write \(urls[index].path).")
+                guard result.document.write(to: urls[index]) else {
+                    throw ToolError.executionFailed("Cannot write \(urls[index].path).")
+                }
             }
             context.reportProgress(
                 Double(index + 1) / Double(groups.count), message: "Split \(index + 1) of \(groups.count)")

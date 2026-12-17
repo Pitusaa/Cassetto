@@ -60,6 +60,15 @@ struct PDFMergeView: View {
                             "\(result.totalPageCount) \(language.pick("pages", "pág.")) · \(ByteCountFormatter.string(fromByteCount: Int64(result.byteCount), countStyle: .file))"
                         )
                         .foregroundStyle(theme.muted).monospacedDigit()
+                        if result.inactiveFormCount > 0 {
+                            Text(
+                                language.pick(
+                                    "Only the first form can still be filled in. The others keep their answers, but can no longer be edited.",
+                                    "Solo se puede seguir rellenando el primer formulario. Los demás conservan sus respuestas, pero ya no se pueden editar."
+                                )
+                            )
+                            .foregroundStyle(theme.muted)
+                        }
                     }.padding(16).recessed(theme)
                 }
             }.padding(OfficinaTheme.inset)

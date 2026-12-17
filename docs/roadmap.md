@@ -25,6 +25,7 @@
 - [x] `pdf.split` — extract page ranges or split per page
 - [x] `pdf.ocr` — local text extraction with `Vision`
 - [x] `pdf.export_images` — export pages to PNG/JPEG with configurable DPI
+- [x] Content fidelity checks: export scale and annotations, OCR reading order, bookmarks, links, and forms
 - [x] SwiftUI drag & drop, reorderable file list, and cancellable progress UI (Officina v4)
 
 ### Release `v0.1.0`

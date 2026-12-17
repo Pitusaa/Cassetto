@@ -7,8 +7,9 @@ enum PDFToolFiles {
         guard !path.isEmpty, FileManager.default.isReadableFile(atPath: path),
             let document = PDFDocument(url: URL(fileURLWithPath: path))
         else { throw ToolError.invalidInput("Cannot open PDF: \(path)") }
-        guard !document.isLocked, !document.isEncrypted else {
-            throw ToolError.invalidInput("Locked or encrypted PDF: \(path)")
+        // Files that only restrict editing open without a password and are not locked.
+        guard !document.isLocked else {
+            throw ToolError.invalidInput("Password-protected PDF: \(path)")
         }
         guard document.pageCount > 0 else { throw ToolError.invalidInput("Empty PDF: \(path)") }
         return document
@@ -74,8 +75,13 @@ public struct PDFMergeTool: CassettoTool {
         public let inputCount: Int
         public let totalPageCount: Int
         public let byteCount: Int
+        /// Forms that stay visible but can no longer be filled in.
+        public let inactiveFormCount: Int
         public var summary: String {
             "Merged \(inputCount) PDFs into \(totalPageCount) pages at \(outputPath)."
+                + (inactiveFormCount > 0
+                    ? " Only one form stays fillable; \(inactiveFormCount) kept its values as plain content."
+                    : "")
         }
     }
 
@@ -97,22 +103,15 @@ public struct PDFMergeTool: CassettoTool {
             return try PDFToolFiles.open(path)
         }
         let total = documents.reduce(0) { $0 + $1.pageCount }
-        let merged = PDFDocument()
-        for document in documents {
-            for index in 0..<document.pageCount {
-                try context.checkCancellation()
-                guard let page = document.page(at: index)?.copy() as? PDFPage else {
-                    throw ToolError.executionFailed(
-                        "Cannot copy page \(index + 1) of \(document.documentURL?.path ?? "PDF").")
-                }
-                merged.insert(page, at: merged.pageCount)
-                context.reportProgress(
-                    Double(merged.pageCount) / Double(total + 1),
-                    message: "Merged page \(merged.pageCount) of \(total).")
-            }
+        let merged = try PDFAssembly.assembled(
+            documents.map { .init(document: $0, pages: Array(0..<$0.pageCount)) }
+        ) { count in
+            try context.checkCancellation()
+            context.reportProgress(
+                Double(count) / Double(total + 1), message: "Merged page \(count) of \(total).")
         }
         try context.checkCancellation()
-        guard let data = merged.dataRepresentation(), !data.isEmpty else {
+        guard let data = merged.document.dataRepresentation(), !data.isEmpty else {
             throw ToolError.executionFailed("Cannot serialize merged PDF.")
         }
         try context.checkCancellation()
@@ -120,6 +119,6 @@ public struct PDFMergeTool: CassettoTool {
         context.reportProgress(1, message: "Saved merged PDF.")
         return Output(
             outputPath: input.outputPath, inputCount: documents.count, totalPageCount: total,
-            byteCount: data.count)
+            byteCount: data.count, inactiveFormCount: merged.inactiveFormCount)
     }
 }

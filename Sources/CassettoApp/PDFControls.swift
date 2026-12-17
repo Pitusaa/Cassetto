@@ -14,7 +14,7 @@ struct PDFSource: Identifiable, Equatable, Sendable {
         try urls.map { url in
             try Task.checkCancellation()
             guard url.pathExtension.lowercased() == "pdf", let pdf = PDFDocument(url: url),
-                !pdf.isLocked, !pdf.isEncrypted, pdf.pageCount > 0
+                !pdf.isLocked, pdf.pageCount > 0
             else { throw ToolError.invalidInput("No se puede leer \(url.lastPathComponent).") }
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             return PDFSource(url: url, pages: pdf.pageCount, size: size)

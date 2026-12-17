@@ -82,28 +82,13 @@ public struct PDFExportImagesTool: CassettoTool {
         try prepareOutputs(urls, directory: input.outputDirectory, overwrite: input.overwrite ?? false)
         for (index, number) in selected.enumerated() {
             try context.checkCancellation()
-            guard let page = doc.page(at: number - 1), let cgPage = page.pageRef else {
+            guard let page = doc.page(at: number - 1) else {
                 throw ToolError.executionFailed("Cannot read page \(number).")
             }
-            let bounds = cgPage.getBoxRect(.mediaBox)
-            let rotation = ((cgPage.rotationAngle % 360) + 360) % 360
-            let rotated = rotation == 90 || rotation == 270
-            let scale = Double(dpi) / 72
-            let width = Int(ceil((rotated ? bounds.height : bounds.width) * scale))
-            let height = Int(ceil((rotated ? bounds.width : bounds.height) * scale))
-            guard width > 0, height > 0,
-                let bitmap = CGContext(
-                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            else { throw ToolError.executionFailed("Cannot create image for page \(number).") }
-            bitmap.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
-            bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
-            bitmap.concatenate(
-                cgPage.getDrawingTransform(
-                    .mediaBox, rect: CGRect(x: 0, y: 0, width: width, height: height), rotate: 0,
-                    preserveAspectRatio: true))
-            bitmap.drawPDFPage(cgPage)
-            guard let image = bitmap.makeImage(),
+            let image = try autoreleasepool {
+                try PDFPageRenderer.render(page, dpi: dpi, maximumPixels: 250_000_000)
+            }
+            guard
                 let destination = CGImageDestinationCreateWithURL(
                     urls[index] as CFURL,
                     (format == "png" ? UTType.png.identifier : UTType.jpeg.identifier) as CFString, 1, nil)

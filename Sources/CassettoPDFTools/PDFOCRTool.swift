@@ -100,22 +100,21 @@ public struct PDFOCRTool: CassettoTool {
         for number in selection {
             try context.checkCancellation()
             let result = try autoreleasepool {
-                guard let page = document.page(at: number - 1)?.pageRef else {
+                guard let page = document.page(at: number - 1) else {
                     throw ToolError.executionFailed("Cannot load page \(number).")
                 }
-                let image = try render(page, dpi: dpi)
+                let image = try PDFPageRenderer.render(page, dpi: dpi, maximumPixels: 100_000_000)
                 try context.checkCancellation()
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = level
-                request.recognitionLanguages = languages
-                request.usesLanguageCorrection = true
+                let lines: [String]
                 do {
-                    try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+                    lines = OCRLayout.text(
+                        try recognize(image, level: level, languages: languages, context: context))
+                } catch let error as ToolError {
+                    throw error
                 } catch {
                     throw ToolError.executionFailed(
                         "OCR failed on page \(number): \(error.localizedDescription)")
                 }
-                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
                 return PDFOCRPageResult(
                     pageNumber: number, text: lines.joined(separator: "\n"), lineCount: lines.count)
             }
@@ -157,28 +156,82 @@ public struct PDFOCRTool: CassettoTool {
         return result
     }
 
-    private func render(_ page: CGPDFPage, dpi: Int) throws -> CGImage {
-        let box = page.getBoxRect(.cropBox)
-        let sideways = page.rotationAngle % 180 != 0
-        let scale = CGFloat(dpi) / 72
-        let width = ceil((sideways ? box.height : box.width) * scale)
-        let height = ceil((sideways ? box.width : box.height) * scale)
-        // Bound bitmap allocation before converting untrusted page dimensions to integers.
-        guard width > 0, height > 0, width * height <= 100_000_000,
+    private func recognize(
+        _ image: CGImage, level: VNRequestTextRecognitionLevel, languages: [String], context: ToolContext,
+        canTurn: Bool = true
+    ) throws -> [OCRLine] {
+        let page = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        // Vision sometimes returns the Cyrillic letter "З" for a lone "3", which breaks copied numbers.
+        let readsCyrillic = languages.contains { $0.hasPrefix("ru") || $0.hasPrefix("uk") }
+        func lines(in area: CGRect) throws -> [OCRLine] {
+            guard let crop = area == page ? image : image.cropping(to: area) else { return [] }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = level
+            request.recognitionLanguages = languages
+            request.usesLanguageCorrection = true
+            try VNImageRequestHandler(cgImage: crop, options: [:]).perform([request])
+            // Image crops count from the top; Vision counts from the bottom.
+            let bottom = page.height - area.maxY
+            func place(_ point: CGPoint) -> CGPoint {
+                CGPoint(x: point.x * area.width, y: bottom + point.y * area.height)
+            }
+            return (request.results ?? []).compactMap { result in
+                guard let best = result.topCandidates(1).first?.string else { return nil }
+                let text = readsCyrillic ? best : best.replacingOccurrences(of: "\u{0417}", with: "3")
+                let box = result.boundingBox
+                return OCRLine(
+                    text: text, start: place(result.bottomLeft), end: place(result.bottomRight),
+                    box: CGRect(
+                        origin: place(box.origin),
+                        size: CGSize(width: box.width * area.width, height: box.height * area.height)))
+            }
+        }
+
+        let found = try lines(in: page)
+        // Sideways pages lose lines, so read them again upright.
+        let quarterTurns = Int((OCRLayout.angle(found) / (.pi / 2)).rounded())
+        if canTurn, quarterTurns != 0, let upright = image.turned(quarterTurns: -quarterTurns) {
+            return try recognize(
+                upright, level: level, languages: languages, context: context, canTurn: false)
+        }
+        guard level == .accurate else { return found }
+        // Vision can miss small print on a whole page that it reads well in a shorter strip.
+        var extra: [OCRLine] = []
+        let overlap = (page.height * 0.04).rounded()
+        for strip in 0..<3 {
+            try context.checkCancellation()
+            let top = max(0, (page.height * CGFloat(strip) / 3).rounded() - overlap)
+            let end = min(page.height, (page.height * CGFloat(strip + 1) / 3).rounded() + overlap)
+            let found = try lines(in: CGRect(x: 0, y: top, width: page.width, height: end - top))
+            // Lines cut by a strip edge are read in full by the neighboring strip.
+            extra += found.filter { line in
+                let margin = line.box.height * 0.3
+                return (top == 0 || page.height - line.box.maxY > top + margin)
+                    && (end == page.height || page.height - line.box.minY < end - margin)
+            }
+        }
+        return OCRLayout.merge(extra, into: found)
+    }
+}
+
+extension CGImage {
+    /// Turns the image counterclockwise for positive values.
+    fileprivate func turned(quarterTurns: Int) -> CGImage? {
+        let sideways = quarterTurns % 2 != 0
+        let size = CGSize(width: sideways ? height : width, height: sideways ? width : height)
+        guard
             let bitmap = CGContext(
-                data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8,
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { throw ToolError.invalidInput("Invalid or oversized PDF page. Try a lower DPI.") }
-        let rect = CGRect(x: 0, y: 0, width: width, height: height)
-        bitmap.setFillColor(gray: 1, alpha: 1)
-        bitmap.fill(rect)
-        bitmap.concatenate(
-            page.getDrawingTransform(.cropBox, rect: rect, rotate: 0, preserveAspectRatio: true))
-        bitmap.drawPDFPage(page)
-        guard let image = bitmap.makeImage() else {
-            throw ToolError.executionFailed("Cannot render PDF page.")
-        }
-        return image
+        else { return nil }
+        bitmap.translateBy(x: size.width / 2, y: size.height / 2)
+        bitmap.rotate(by: CGFloat(quarterTurns) * .pi / 2)
+        bitmap.draw(
+            self,
+            in: CGRect(
+                x: -CGFloat(width) / 2, y: -CGFloat(height) / 2, width: CGFloat(width),
+                height: CGFloat(height)))
+        return bitmap.makeImage()
     }
 }
