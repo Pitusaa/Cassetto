@@ -36,6 +36,7 @@
 - [ ] Developer ID signing and notarization (needs an Apple Developer Program certificate)
 
 ### Release `v0.1.1`
+- [x] Publish the `v0.1.1` tag and release
 - [x] App icon
 - [x] Developer tools accept real pasted input (Base64 with line breaks, `Bearer` tokens, common date formats) and reject impossible dates
 - [x] Cancel responds at once while macOS prepares text recognition

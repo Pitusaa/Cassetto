@@ -1,8 +1,8 @@
 class Cassetto < Formula
   desc "Local PDF and developer tools as a Mac app, CLI, and MCP server"
   homepage "https://github.com/Pitusaa/Cassetto"
-  url "https://github.com/Pitusaa/Cassetto/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "0ae94984cd7f7b084cf8def5dffaa56e755dd10f35eff72e337ba3d38dde9c03"
+  url "https://github.com/Pitusaa/Cassetto/archive/refs/tags/v0.1.1.tar.gz"
+  sha256 "135af1b4774d2783a320356894219510e056048044b59b82c88b9ab0697886c4"
   license "MIT"
   head "https://github.com/Pitusaa/Cassetto.git", branch: "main"
 
