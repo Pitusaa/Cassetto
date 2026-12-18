@@ -24,6 +24,7 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BIN_DIR/CassettoApp" "$APP_BUNDLE/Contents/MacOS/CassettoApp"
 cp "$BIN_DIR/cassetto" "$APP_BUNDLE/Contents/MacOS/cassetto"
 chmod +x "$APP_BUNDLE/Contents/MacOS/CassettoApp" "$APP_BUNDLE/Contents/MacOS/cassetto"
+cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,6 +40,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     </array>
     <key>CFBundleExecutable</key>
     <string>CassettoApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>dev.peretto.cassetto</string>
     <key>CFBundleInfoDictionaryVersion</key>
